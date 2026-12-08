@@ -63,6 +63,11 @@ public:
                        const String& cmdTopic, const String& stateTopic) {
         return _mqttService.configure(server, port, user, password, cmdTopic, stateTopic);
     }
+    bool configureMqtt(const String& server, int port,
+                       const String& user, const String& password,
+                       const String& deviceKey) {
+        return _mqttService.configure(server, port, user, password, deviceKey);
+    }
     bool saveMqttCredentials() { return _mqttService.saveCredentials(); }
     bool loadMqttCredentials() { return _mqttService.loadCredentials(); }
     MqttCredentials& getMqttCredentials() { return _mqttService.getCredentials(); }

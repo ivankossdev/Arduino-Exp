@@ -41,8 +41,10 @@ static const char AP_PAGE[] PROGMEM = R"rawliteral(
             <label>Порт: <input id="mqttPort" placeholder="1883" value="1883"></label>
             <label>Логин: <input id="mqttUser" placeholder="user"></label>
             <label>Пароль: <input id="mqttPass" placeholder="password" type="password"></label>
-            <label>Командный топик: <input id="mqttCmd" placeholder="home/lamp/command"></label>
-            <label>Топик состояния: <input id="mqttState" placeholder="home/lamp/status"></label>
+            <label>DeviceKey: <input id="mqttDeviceKey" placeholder="dev-xxxxxxxx"></label>
+            <label>Командный топик (legacy): <input id="mqttCmd" placeholder="home/lamp/command"></label>
+            <label>Топик состояния (legacy): <input id="mqttState" placeholder="home/lamp/status"></label>
+            <small style="display:block;color:#666;margin-top:6px;">При заданном DeviceKey топики вычисляются автоматически, legacy-поля можно не заполнять.</small>
             <button id="saveMqttBtn">Сохранить MQTT</button>
         </div>
         <button id="saveRebootBtn">Сохранить и перезагрузить</button>
@@ -85,6 +87,7 @@ static const char AP_PAGE[] PROGMEM = R"rawliteral(
                     document.getElementById('mqttPort').value = data.port || '1883';
                     document.getElementById('mqttUser').value = data.user || '';
                     document.getElementById('mqttPass').value = data.password || '';
+                    document.getElementById('mqttDeviceKey').value = data.deviceKey || '';
                     document.getElementById('mqttCmd').value = data.cmdTopic || '';
                     document.getElementById('mqttState').value = data.stateTopic || '';
                 });
@@ -161,6 +164,7 @@ static const char AP_PAGE[] PROGMEM = R"rawliteral(
                 port: parseInt(document.getElementById('mqttPort').value) || 1883,
                 user: document.getElementById('mqttUser').value,
                 password: document.getElementById('mqttPass').value,
+                deviceKey: document.getElementById('mqttDeviceKey').value,
                 cmdTopic: document.getElementById('mqttCmd').value,
                 stateTopic: document.getElementById('mqttState').value
             };
@@ -241,8 +245,10 @@ static const char CLIENT_PAGE[] PROGMEM = R"rawliteral(
             <label>Порт: <input id="mqttPort" placeholder="1883" value="1883"></label>
             <label>Логин: <input id="mqttUser" placeholder="user"></label>
             <label>Пароль: <input id="mqttPass" placeholder="password" type="password"></label>
-            <label>Командный топик: <input id="mqttCmd" placeholder="home/lamp/command"></label>
-            <label>Топик состояния: <input id="mqttState" placeholder="home/lamp/status"></label>
+            <label>DeviceKey: <input id="mqttDeviceKey" placeholder="dev-xxxxxxxx"></label>
+            <label>Командный топик (legacy): <input id="mqttCmd" placeholder="home/lamp/command"></label>
+            <label>Топик состояния (legacy): <input id="mqttState" placeholder="home/lamp/status"></label>
+            <small style="display:block;color:#666;margin-top:6px;">При заданном DeviceKey топики вычисляются автоматически, legacy-поля можно не заполнять.</small>
             <button id="saveMqttBtn">Сохранить MQTT</button>
         </div>
         <button id="resetBtn">Сбросить настройки и перейти в режим AP</button>
@@ -279,6 +285,7 @@ static const char CLIENT_PAGE[] PROGMEM = R"rawliteral(
                     document.getElementById('mqttPort').value = data.port || '1883';
                     document.getElementById('mqttUser').value = data.user || '';
                     document.getElementById('mqttPass').value = data.password || '';
+                    document.getElementById('mqttDeviceKey').value = data.deviceKey || '';
                     document.getElementById('mqttCmd').value = data.cmdTopic || '';
                     document.getElementById('mqttState').value = data.stateTopic || '';
                 });
@@ -314,6 +321,7 @@ static const char CLIENT_PAGE[] PROGMEM = R"rawliteral(
                 port: parseInt(document.getElementById('mqttPort').value) || 1883,
                 user: document.getElementById('mqttUser').value,
                 password: document.getElementById('mqttPass').value,
+                deviceKey: document.getElementById('mqttDeviceKey').value,
                 cmdTopic: document.getElementById('mqttCmd').value,
                 stateTopic: document.getElementById('mqttState').value
             };
@@ -517,7 +525,7 @@ void WebService::handleMqttPost() {
         return;
     }
     String body = _server.arg("plain");
-    DynamicJsonDocument doc(512);
+    DynamicJsonDocument doc(1024);
     DeserializationError error = deserializeJson(doc, body);
     if (error) {
         _server.send(400, "application/json", "{\"success\":false,\"error\":\"Invalid JSON\"}");
@@ -529,8 +537,16 @@ void WebService::handleMqttPost() {
     String password = doc["password"].as<String>();
     String cmdTopic = doc["cmdTopic"].as<String>();
     String stateTopic = doc["stateTopic"].as<String>();
+    String deviceKey = doc["deviceKey"].as<String>();
 
-    bool success = _appState.configureMqtt(server, port, user, password, cmdTopic, stateTopic);
+    bool success;
+    if (deviceKey.length() > 0) {
+        // Новый режим: топики и client ID вычисляются из DeviceKey.
+        success = _appState.configureMqtt(server, port, user, password, deviceKey);
+    } else {
+        // Legacy-режим: старые home/lamp/*.
+        success = _appState.configureMqtt(server, port, user, password, cmdTopic, stateTopic);
+    }
     if (success) {
         _appState.beginMqtt();
         _server.send(200, "application/json", "{\"success\":true}");
@@ -543,7 +559,7 @@ void WebService::handleReset() {
     while (_appState.getSavedCount() > 0) {
         _appState.deleteSavedNetwork(0);
     }
-    _appState.configureMqtt("", 1883, "", "", "", "");
+    _appState.configureMqtt("", 1883, "", "", "");
     _server.send(200, "application/json", "{\"success\":true}");
     delay(100);
     ESP.restart();
@@ -596,6 +612,7 @@ String WebService::getMqttSettingsJson() {
     json += "\"port\":" + String(creds.getPort()) + ",";
     json += "\"user\":\"" + creds.getUser() + "\",";
     json += "\"password\":\"" + creds.getPassword() + "\",";
+    json += "\"deviceKey\":\"" + creds.getDeviceKey() + "\",";
     json += "\"cmdTopic\":\"" + creds.getCmdTopic() + "\",";
     json += "\"stateTopic\":\"" + creds.getStateTopic() + "\"";
     json += "}";

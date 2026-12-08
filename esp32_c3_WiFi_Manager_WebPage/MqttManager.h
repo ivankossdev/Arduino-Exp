@@ -19,7 +19,9 @@ public:
 
     bool begin(const String& server, int port,
                const String& user, const String& password,
-               const String& cmdTopic, const String& stateTopic);
+               const String& deviceKey,
+               const String& cmdTopic, const String& stateTopic,
+               const String& onlineTopic);
 
     static void setCallback(MqttCallback callback);
 
@@ -30,6 +32,7 @@ public:
     void update();
 
     bool publishState(const String& message, bool retained = true);
+    bool publishRaw(const String& topic, const String& payload, bool retained);
     bool isConnected();  
 
     // === ИЗМЕНЕНИЕ (п.1.2): публичная подписка на произвольный топик ===
@@ -48,8 +51,10 @@ private:
     int _port;
     String _user;
     String _password;
+    String _deviceKey;
     String _cmdTopic;
     String _stateTopic;
+    String _onlineTopic;
 
     static MqttCallback _callback;
 

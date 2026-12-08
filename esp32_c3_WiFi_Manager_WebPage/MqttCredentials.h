@@ -35,6 +35,8 @@ public:
   void setCmdTopic(const String& cmdTopic);
   String getStateTopic() const;
   void setStateTopic(const String& stateTopic);
+  String getDeviceKey() const;
+  void setDeviceKey(const String& deviceKey);
 
   bool isEmpty() const; // проверяет, есть ли какие-то данные
 
@@ -45,6 +47,7 @@ private:
   String _password;
   String _cmdTopic;
   String _stateTopic;
+  String _deviceKey;
 };
 
 #endif
