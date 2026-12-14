@@ -5,12 +5,16 @@
 #include <ESP8266WebServer.h>
 #include <ESP8266mDNS.h>
 #include <ArduinoOTA.h>
+#include <DNSServer.h>
 
 Display matr(1);  // установка яркости
 
 Config config;
 
+DNSServer dnsServer;
 ESP8266WebServer server(80);
+
+const uint16_t kDnsPort = 53;
 
 const char kAdminUser[] = "admin";
 
@@ -85,7 +89,48 @@ void sendErrorPage(int code,
   server.send(code, "text/html; charset=utf-8", html);
 }
 
+void sendPortalRedirect() {
+  const String location = "http://" + WiFi.softAPIP().toString() + "/";
+
+  server.sendHeader("Location", location, true);
+  server.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  server.sendHeader("Pragma", "no-cache");
+  server.sendHeader("Expires", "-1");
+  server.send(302, "text/plain", "");
+  server.client().stop();
+}
+
+void handleCaptivePortalProbe() {
+  sendPortalRedirect();
+}
+
+bool redirectForeignHost() {
+  String host = server.hostHeader();
+  const int colon = host.indexOf(':');
+  if (colon >= 0) {
+    host.remove(colon);
+  }
+  host.trim();
+  host.toLowerCase();
+
+  if (host.length() == 0 || host == WiFi.softAPIP().toString()) {
+    return false;
+  }
+
+  String hostname = config.hostname();
+  hostname.toLowerCase();
+  if (host == hostname || host == hostname + ".local") {
+    return false;
+  }
+
+  sendPortalRedirect();
+  return true;
+}
+
 void handleRoot() {
+  if (redirectForeignHost()) {
+    return;
+  }
   if (!requireAuthentication()) {
     return;
   }
@@ -207,6 +252,9 @@ void handleConfig() {
 }
 
 void handleNotFound() {
+  if (redirectForeignHost()) {
+    return;
+  }
   sendErrorPage(404, "Страница не найдена", String(), false, "/", "← На главную");
 }
 
@@ -262,9 +310,24 @@ void setup() {
   Serial.print("AP IP address: ");
   Serial.println(WiFi.softAPIP());
 
+  dnsServer.setErrorReplyCode(DNSReplyCode::NoError);
+  if (!dnsServer.start(kDnsPort, "*", WiFi.softAPIP())) {
+    Serial.println("DNS captive portal start failed");
+  }
+
   server.on("/", handleRoot);
   server.on("/postform/", handleForm);
   server.on("/config", handleConfig);
+  server.on("/generate_204", handleCaptivePortalProbe);
+  server.on("/gen_204", handleCaptivePortalProbe);
+  server.on("/hotspot-detect.html", handleCaptivePortalProbe);
+  server.on("/library/test/success.html", handleCaptivePortalProbe);
+  server.on("/connecttest.txt", handleCaptivePortalProbe);
+  server.on("/ncsi.txt", handleCaptivePortalProbe);
+  server.on("/redirect", handleCaptivePortalProbe);
+  server.on("/fwlink", handleCaptivePortalProbe);
+  server.on("/success.txt", handleCaptivePortalProbe);
+  server.on("/canonical.html", handleCaptivePortalProbe);
   server.onNotFound(handleNotFound);
   server.begin();
   Serial.println("HTTP server started");
@@ -284,6 +347,7 @@ void setup() {
 }
 
 void loop() {
+  dnsServer.processNextRequest();
   server.handleClient();
   ArduinoOTA.handle();
   matr.pollSerial();
