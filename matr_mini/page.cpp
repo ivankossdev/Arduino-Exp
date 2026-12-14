@@ -290,6 +290,16 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
             border-color: #1e3c72;
             background: #fff;
         }
+        input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+        }
+        label.check {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 400;
+        }
         button {
             width: 100%;
             margin-top: 20px;
@@ -329,11 +339,25 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
             <label for="ap_password">Новый пароль Wi-Fi (пусто — не менять)</label>
             <input type="password" id="ap_password" name="ap_password" autocomplete="new-password" minlength="8" maxlength="63">
 
+            <label for="channel">Канал Wi-Fi точки доступа (1–13)</label>
+            <input type="number" id="channel" name="channel" min="1" max="13" value="{{CHANNEL}}" required>
+
             <label for="admin_password">Новый пароль администратора (пусто — не менять)</label>
             <input type="password" id="admin_password" name="admin_password" autocomplete="new-password" minlength="8" maxlength="63">
 
             <label for="ota_password">Новый пароль OTA (пусто — не менять)</label>
             <input type="password" id="ota_password" name="ota_password" autocomplete="new-password" minlength="8" maxlength="63">
+
+            <label for="sta_ssid">SSID домашней Wi-Fi (пусто — STA выключен)</label>
+            <input type="text" id="sta_ssid" name="sta_ssid" value="{{STASSID}}" maxlength="32">
+
+            <label for="sta_password">Пароль домашней Wi-Fi (пусто — не менять)</label>
+            <input type="password" id="sta_password" name="sta_password" autocomplete="new-password" minlength="8" maxlength="63">
+
+            <label class="check" for="sta_open">
+                <input type="checkbox" id="sta_open" name="sta_open" value="1" {{STAOPEN_CHECKED}}>
+                Открытая сеть (очистить пароль STA)
+            </label>
 
             <label for="hostname">Имя хоста (mDNS)</label>
             <input type="text" id="hostname" name="hostname" value="{{HOSTNAME}}" maxlength="32" required>
@@ -349,7 +373,8 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
 
             <div class="hint">
                 После сохранения устройство перезагрузится. При смене SSID, пароля Wi-Fi или IP
-                текущее подключение к точке доступа прервётся.
+                текущее подключение к точке доступа прервётся. В режиме STA устройство остаётся
+                точкой доступа, а адрес STA получает по DHCP.
             </div>
             <button type="submit">Сохранить</button>
         </form>

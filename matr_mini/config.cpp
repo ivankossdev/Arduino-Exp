@@ -59,13 +59,34 @@ bool Config::begin() {
     }
   }
 
+  String networkError;
+  if (!networkConsistent(values, networkError)) {
+    Serial.print("config network repair: ");
+    Serial.println(networkError);
+    snprintf(values.ip, sizeof(values.ip), "192.168.0.100");
+    snprintf(values.gateway, sizeof(values.gateway), "192.168.0.100");
+    snprintf(values.subnet, sizeof(values.subnet), "255.255.255.0");
+    if (LittleFS.exists(kConfigPath)) {
+      LittleFS.remove(kConfigPath);
+    }
+    if (!writeFile(values)) {
+      Serial.println("config network repair failed");
+      return false;
+    }
+  }
+
   return true;
 }
 
 bool Config::apply(const String &ssid,
                    const String &apPassword,
+                   const String &channel,
                    const String &adminPassword,
                    const String &otaPassword,
+                   const String &staSsid,
+                   const String &staPassword,
+                   bool staOpen,
+                   bool staProvided,
                    const String &hostname,
                    const String &ip,
                    const String &gateway,
@@ -96,6 +117,14 @@ bool Config::apply(const String &ssid,
     copy(candidate.apPassword, sizeof(candidate.apPassword), apPassword);
   }
 
+  if (channel.length() > 0) {
+    if (!validChannel(channel)) {
+      error = "Канал Wi-Fi: целое число от 1 до 13";
+      return false;
+    }
+    copy(candidate.channel, sizeof(candidate.channel), channel);
+  }
+
   if (adminPassword.length() > 0) {
     if (!validPassword(adminPassword)) {
       error = "Пароль администратора: 8–63 печатных ASCII-символа без пробелов";
@@ -110,6 +139,34 @@ bool Config::apply(const String &ssid,
       return false;
     }
     copy(candidate.otaPassword, sizeof(candidate.otaPassword), otaPassword);
+  }
+
+  if (staProvided) {
+    String trimmedStaSsid = staSsid;
+    trimmedStaSsid.trim();
+    if (trimmedStaSsid.length() == 0) {
+      candidate.staSsid[0] = '\0';
+      candidate.staPassword[0] = '\0';
+    } else {
+      if (!validSsid(trimmedStaSsid)) {
+        error = "SSID домашней сети: 1–32 байта, без управляющих символов";
+        return false;
+      }
+      copy(candidate.staSsid, sizeof(candidate.staSsid), trimmedStaSsid);
+
+      if (staOpen) {
+        candidate.staPassword[0] = '\0';
+      } else if (staPassword.length() > 0) {
+        if (!validPassword(staPassword)) {
+          error = "Пароль Wi-Fi STA: 8–63 печатных ASCII-символа без пробелов";
+          return false;
+        }
+        copy(candidate.staPassword, sizeof(candidate.staPassword), staPassword);
+      } else if (candidate.staPassword[0] == '\0') {
+        error = "Укажите пароль Wi-Fi STA или отметьте «Открытая сеть»";
+        return false;
+      }
+    }
   }
 
   if (hostname.length() > 0) {
@@ -144,6 +201,12 @@ bool Config::apply(const String &ssid,
     copy(candidate.subnet, sizeof(candidate.subnet), subnet);
   }
 
+  String networkError;
+  if (!networkConsistent(candidate, networkError)) {
+    error = networkError;
+    return false;
+  }
+
   if (memcmp(&candidate, &values, sizeof(Values)) == 0) {
     return true;
   }
@@ -161,7 +224,10 @@ void Config::defaults(Values &v) {
   const unsigned long chip = static_cast<unsigned long>(ESP.getChipId() & 0xFFFFFFu);
 
   snprintf(v.ssid, sizeof(v.ssid), "MATR-%06lX", chip);
+  snprintf(v.channel, sizeof(v.channel), "5");
   snprintf(v.hostname, sizeof(v.hostname), "matr-%06lx", chip);
+  v.staSsid[0] = '\0';
+  v.staPassword[0] = '\0';
   generatePassword(v.apPassword, kPasswordLength);
   generatePassword(v.adminPassword, kPasswordLength);
   if (strcmp(v.apPassword, v.adminPassword) == 0) {
@@ -190,8 +256,11 @@ bool Config::loadFile(Values &v, const char *path) {
 
   bool seenSsid = false;
   bool seenApPassword = false;
+  bool seenChannel = false;
   bool seenAdminPassword = false;
   bool seenOtaPassword = false;
+  bool seenStaSsid = false;
+  bool seenStaPassword = false;
   bool seenHostname = false;
   bool seenIp = false;
   bool seenGateway = false;
@@ -232,6 +301,11 @@ bool Config::loadFile(Values &v, const char *path) {
         copy(v.apPassword, sizeof(v.apPassword), value);
         seenApPassword = true;
       }
+    } else if (key == "channel") {
+      if (validChannel(value)) {
+        copy(v.channel, sizeof(v.channel), value);
+        seenChannel = true;
+      }
     } else if (key == "admin_pass") {
       if (validPassword(value)) {
         copy(v.adminPassword, sizeof(v.adminPassword), value);
@@ -241,6 +315,16 @@ bool Config::loadFile(Values &v, const char *path) {
       if (validPassword(value)) {
         copy(v.otaPassword, sizeof(v.otaPassword), value);
         seenOtaPassword = true;
+      }
+    } else if (key == "sta_ssid") {
+      if (value.length() == 0 || validSsid(value)) {
+        copy(v.staSsid, sizeof(v.staSsid), value);
+        seenStaSsid = true;
+      }
+    } else if (key == "sta_pass") {
+      if (value.length() == 0 || validPassword(value)) {
+        copy(v.staPassword, sizeof(v.staPassword), value);
+        seenStaPassword = true;
       }
     } else if (key == "hostname") {
       if (validHostname(value)) {
@@ -265,24 +349,38 @@ bool Config::loadFile(Values &v, const char *path) {
     }
   }
 
-  return seenSsid && seenApPassword && seenAdminPassword && seenOtaPassword &&
+  if (v.staSsid[0] == '\0') {
+    v.staPassword[0] = '\0';
+  }
+
+  return seenSsid && seenApPassword && seenChannel && seenAdminPassword &&
+         seenOtaPassword && seenStaSsid && seenStaPassword &&
          seenHostname && seenIp && seenGateway && seenSubnet;
 }
 
 bool Config::writeFile(const Values &v) {
   String content;
-  content.reserve(320);
+  content.reserve(520);
   content += "ssid=";
   content += v.ssid;
   content += '\n';
   content += "ap_pass=";
   content += v.apPassword;
   content += '\n';
+  content += "channel=";
+  content += v.channel;
+  content += '\n';
   content += "admin_pass=";
   content += v.adminPassword;
   content += '\n';
   content += "ota_pass=";
   content += v.otaPassword;
+  content += '\n';
+  content += "sta_ssid=";
+  content += v.staSsid;
+  content += '\n';
+  content += "sta_pass=";
+  content += v.staPassword;
   content += '\n';
   content += "hostname=";
   content += v.hostname;
@@ -390,6 +488,58 @@ bool Config::validIPv4(const String &value) {
   const bool allOnes = address[0] == 255 && address[1] == 255 &&
                        address[2] == 255 && address[3] == 255;
   return !allZero && !allOnes;
+}
+
+bool Config::validChannel(const String &value) {
+  if (value.length() == 0 || value.length() > 2) {
+    return false;
+  }
+  for (size_t i = 0; i < value.length(); i++) {
+    const char c = value.charAt(i);
+    if (c < '0' || c > '9') {
+      return false;
+    }
+  }
+  const int channel = value.toInt();
+  return channel >= 1 && channel <= 13;
+}
+
+bool Config::networkConsistent(const Values &v, String &error) {
+  IPAddress ipAddress;
+  IPAddress gatewayAddress;
+  IPAddress subnetAddress;
+  if (!ipAddress.fromString(v.ip) ||
+      !gatewayAddress.fromString(v.gateway) ||
+      !subnetAddress.fromString(v.subnet)) {
+    error = "Некорректный IP-адрес, шлюз или маска";
+    return false;
+  }
+
+  const uint32_t ip = (static_cast<uint32_t>(ipAddress[0]) << 24) |
+                      (static_cast<uint32_t>(ipAddress[1]) << 16) |
+                      (static_cast<uint32_t>(ipAddress[2]) << 8) |
+                      static_cast<uint32_t>(ipAddress[3]);
+  const uint32_t gateway = (static_cast<uint32_t>(gatewayAddress[0]) << 24) |
+                           (static_cast<uint32_t>(gatewayAddress[1]) << 16) |
+                           (static_cast<uint32_t>(gatewayAddress[2]) << 8) |
+                           static_cast<uint32_t>(gatewayAddress[3]);
+  const uint32_t mask = (static_cast<uint32_t>(subnetAddress[0]) << 24) |
+                        (static_cast<uint32_t>(subnetAddress[1]) << 16) |
+                        (static_cast<uint32_t>(subnetAddress[2]) << 8) |
+                        static_cast<uint32_t>(subnetAddress[3]);
+
+  const uint32_t invertedMask = ~mask;
+  if (mask == 0 || mask == 0xFFFFFFFFu || (invertedMask & (invertedMask + 1)) != 0) {
+    error = "Маска подсети должна быть непрерывной";
+    return false;
+  }
+
+  if ((ip & mask) != (gateway & mask)) {
+    error = "IP-адрес и шлюз должны быть в одной подсети";
+    return false;
+  }
+
+  return true;
 }
 
 void Config::copy(char *dest, size_t capacity, const String &value) {

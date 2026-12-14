@@ -181,6 +181,11 @@ read_keys = set(re.findall(r'key == "([a-z_]+)"', load_part))
 
 check(written_keys == read_keys, "config keys written and read differ")
 check("ota_pass" in written_keys, "ota_pass is not persisted")
+check("channel" in written_keys, "channel is not persisted")
+check(
+    {"sta_ssid", "sta_pass"} <= written_keys,
+    "STA credentials are not persisted",
+)
 check(
     "otaPassword()" in config_h and "otaPassword()" in ino,
     "OTA password accessor is missing",
@@ -211,8 +216,12 @@ if index_match and config_match:
         "csrf",
         "ssid",
         "ap_password",
+        "channel",
         "admin_password",
         "ota_password",
+        "sta_ssid",
+        "sta_password",
+        "sta_open",
         "hostname",
         "ip",
         "gateway",
@@ -225,6 +234,12 @@ if index_match and config_match:
     )
     check("{{CSRF}}" in index_html, "main form has no CSRF placeholder")
     check("{{CSRF}}" in config_html, "config form has no CSRF placeholder")
+    check("{{CHANNEL}}" in config_html, "config form has no channel placeholder")
+    check("{{STASSID}}" in config_html, "config form has no STA SSID placeholder")
+    check(
+        "{{STAOPEN_CHECKED}}" in config_html,
+        "config form has no STA open-state placeholder",
+    )
     check(
         config_fields == expected_config_fields,
         f"unexpected config form fields: {config_fields}",

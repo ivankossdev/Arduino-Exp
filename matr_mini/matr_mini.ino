@@ -19,6 +19,9 @@ const uint16_t kDnsPort = 53;
 
 String csrfToken;
 
+bool stationEnabled = false;
+int lastStationStatus = -1;
+
 const char kAdminUser[] = "admin";
 
 constexpr uint8_t kAuthSlotCount = 8;
@@ -162,9 +165,17 @@ bool isAllowedOrigin(const String &origin) {
   String host = config.hostname();
   host.toLowerCase();
   const String ipOrigin = "http://" + WiFi.softAPIP().toString();
-  return normalized == ipOrigin ||
-         normalized == "http://" + host ||
-         normalized == "http://" + host + ".local";
+  if (normalized == ipOrigin ||
+      normalized == "http://" + host ||
+      normalized == "http://" + host + ".local") {
+    return true;
+  }
+  if (WiFi.status() == WL_CONNECTED) {
+    if (normalized == "http://" + WiFi.localIP().toString()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 bool isSameOriginRequest() {
@@ -272,7 +283,7 @@ void sendErrorPage(int code,
 }
 
 void sendPortalRedirect() {
-  const String location = "http://" + WiFi.softAPIP().toString() + "/portal";
+  const String location = "http://" + server.client().localIP().toString() + "/portal";
 
   server.sendHeader("Location", location, true);
   server.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -290,6 +301,16 @@ void handlePortalPage() {
   sendIndexPage();
 }
 
+bool isLocalAddress(const String &host) {
+  if (host == WiFi.softAPIP().toString()) {
+    return true;
+  }
+  if (WiFi.status() == WL_CONNECTED && host == WiFi.localIP().toString()) {
+    return true;
+  }
+  return false;
+}
+
 bool redirectForeignHost() {
   String host = server.hostHeader();
   const int colon = host.indexOf(':');
@@ -299,7 +320,7 @@ bool redirectForeignHost() {
   host.trim();
   host.toLowerCase();
 
-  if (host.length() == 0 || host == WiFi.softAPIP().toString()) {
+  if (host.length() == 0 || isLocalAddress(host)) {
     return false;
   }
 
@@ -401,10 +422,15 @@ void handleConfig() {
   if (server.method() == HTTP_GET) {
     String html = String(PAGE_CONFIG_HTML);
     html.replace("{{CSRF}}", csrfToken);
+    html.replace("{{CHANNEL}}", escapeHtml(config.channel()));
     html.replace("{{HOSTNAME}}", escapeHtml(config.hostname()));
     html.replace("{{IP}}", escapeHtml(config.ip()));
     html.replace("{{GATEWAY}}", escapeHtml(config.gateway()));
     html.replace("{{SUBNET}}", escapeHtml(config.subnet()));
+    const bool staOpenChecked =
+        config.staSsid()[0] != '\0' && config.staPassword()[0] == '\0';
+    html.replace("{{STAOPEN_CHECKED}}", staOpenChecked ? "checked" : "");
+    html.replace("{{STASSID}}", escapeHtml(config.staSsid()));
     // SSID заменяется последним: в имени сети могут встретиться строки вида {{IP}}.
     html.replace("{{SSID}}", escapeHtml(config.ssid()));
     server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
@@ -433,21 +459,41 @@ void handleConfig() {
 
   String ssid = server.hasArg("ssid") ? server.arg("ssid") : String();
   String apPassword = server.hasArg("ap_password") ? server.arg("ap_password") : String();
+  String channel = server.hasArg("channel") ? server.arg("channel") : String();
   String adminPassword = server.hasArg("admin_password") ? server.arg("admin_password") : String();
   String otaPassword = server.hasArg("ota_password") ? server.arg("ota_password") : String();
+  String staSsid = server.hasArg("sta_ssid") ? server.arg("sta_ssid") : String();
+  String staPassword = server.hasArg("sta_password") ? server.arg("sta_password") : String();
+  const bool staOpen = server.hasArg("sta_open");
+  const bool staProvided = server.hasArg("sta_ssid");
   String hostname = server.hasArg("hostname") ? server.arg("hostname") : String();
   String ip = server.hasArg("ip") ? server.arg("ip") : String();
   String gateway = server.hasArg("gateway") ? server.arg("gateway") : String();
   String subnet = server.hasArg("subnet") ? server.arg("subnet") : String();
 
   ssid.trim();
+  channel.trim();
+  staSsid.trim();
   hostname.trim();
   ip.trim();
   gateway.trim();
   subnet.trim();
 
   String error;
-  if (!config.apply(ssid, apPassword, adminPassword, otaPassword, hostname, ip, gateway, subnet, error)) {
+  if (!config.apply(ssid,
+                    apPassword,
+                    channel,
+                    adminPassword,
+                    otaPassword,
+                    staSsid,
+                    staPassword,
+                    staOpen,
+                    staProvided,
+                    hostname,
+                    ip,
+                    gateway,
+                    subnet,
+                    error)) {
     String message = "Не удалось применить настройки: ";
     message += error;
     sendErrorPage(400, message, String(), false, "/config", "← Вернуться к настройкам");
@@ -531,16 +577,33 @@ void setup() {
     Serial.println("Invalid network config, using defaults");
   }
 
-  WiFi.mode(WIFI_AP);
+  stationEnabled = config.staSsid()[0] != '\0';
+  int channel = atoi(config.channel());
+  if (channel < 1 || channel > 13) {
+    channel = 5;
+  }
+
+  WiFi.persistent(false);
+  WiFi.setAutoReconnect(true);
+  WiFi.mode(stationEnabled ? WIFI_AP_STA : WIFI_AP);
   if (!WiFi.softAPConfig(ip, gateway, subnet)) {
     Serial.println("softAPConfig failed");
   }
-  if (!WiFi.softAP(config.ssid(), config.apPassword(), 5)) {
+  if (!WiFi.softAP(config.ssid(), config.apPassword(), channel)) {
     Serial.println("softAP failed");
   }
 
   Serial.print("AP IP address: ");
   Serial.println(WiFi.softAPIP());
+  Serial.print("AP channel: ");
+  Serial.println(channel);
+
+  if (stationEnabled) {
+    WiFi.hostname(config.hostname());
+    WiFi.begin(config.staSsid(), config.staPassword());
+    Serial.print("STA SSID: ");
+    Serial.println(config.staSsid());
+  }
 
   dnsServer.setErrorReplyCode(DNSReplyCode::NoError);
   if (!dnsServer.start(kDnsPort, "*", WiFi.softAPIP())) {
@@ -586,6 +649,20 @@ void setup() {
 }
 
 void loop() {
+  if (stationEnabled) {
+    const int status = static_cast<int>(WiFi.status());
+    if (status != lastStationStatus) {
+      lastStationStatus = status;
+      if (status == WL_CONNECTED) {
+        Serial.print("STA connected: ");
+        Serial.println(WiFi.localIP());
+      } else {
+        Serial.print("STA status: ");
+        Serial.println(status);
+      }
+    }
+  }
+
   dnsServer.processNextRequest();
   server.handleClient();
   ArduinoOTA.handle();
