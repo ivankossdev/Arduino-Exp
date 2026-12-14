@@ -1,5 +1,13 @@
 #include "MATR.h"
 
+namespace {
+constexpr uint8_t kDataCommand = 0x40;     // автоматический инкремент адреса
+constexpr uint8_t kAddressStart = 0xC0;    // адрес первого знакоместа
+constexpr uint8_t kDisplayControl = 0x80;  // управление дисплеем
+constexpr uint8_t kDisplayOn = 0x08;
+constexpr uint8_t kHalfBitDelayUs = 1;
+}
+
 MATR::MATR(uint8_t _intensity, byte dataPin, byte clockPin)
   : intensity(_intensity > 7 ? 7 : _intensity), dataPin(dataPin), clockPin(clockPin) {
 }
@@ -12,38 +20,55 @@ void MATR::begin() {
   digitalWrite(clockPin, HIGH);
 }
 
-void MATR::sendCommand(byte cmd) {
-  digitalWrite(dataPin, LOW);
-  send(cmd);
+void MATR::start() {
+  digitalWrite(clockPin, HIGH);
   digitalWrite(dataPin, HIGH);
+  delayMicroseconds(kHalfBitDelayUs);
+  digitalWrite(dataPin, LOW);
+  delayMicroseconds(kHalfBitDelayUs);
+  digitalWrite(clockPin, LOW);
 }
 
-void MATR::sendData(byte address, byte data) {
-  sendCommand(0x44);
+void MATR::stop() {
+  digitalWrite(clockPin, LOW);
   digitalWrite(dataPin, LOW);
-  send(0xC0 | address);
-  send(data);
+  delayMicroseconds(kHalfBitDelayUs);
+  digitalWrite(clockPin, HIGH);
+  delayMicroseconds(kHalfBitDelayUs);
   digitalWrite(dataPin, HIGH);
+  delayMicroseconds(kHalfBitDelayUs);
+}
+
+void MATR::sendCommand(byte command) {
+  start();
+  send(command);
+  stop();
 }
 
 void MATR::send(byte data) {
+  // Один байт должен уйти без вмешательства обработчиков прерываний.
+  noInterrupts();
   for (int i = 0; i < 8; i++) {
     digitalWrite(clockPin, LOW);
-    digitalWrite(dataPin, data & 1 ? HIGH : LOW);
-    data >>= 1;
+    digitalWrite(dataPin, (data >> i) & 1 ? HIGH : LOW);
+    delayMicroseconds(kHalfBitDelayUs);
     digitalWrite(clockPin, HIGH);
+    delayMicroseconds(kHalfBitDelayUs);
   }
+  interrupts();
 }
 
 void MATR::showDisplay() {
+  sendCommand(kDataCommand);
+
+  start();
+  send(kAddressStart);
   for (uint8_t i = 0; i < 8; i++) {
-    sendData(i, displayBuffer[i]);
-    digitalWrite(dataPin, LOW);
-    digitalWrite(clockPin, LOW);
-    digitalWrite(clockPin, HIGH);
-    digitalWrite(dataPin, HIGH);
+    send(displayBuffer[i]);
   }
-  sendCommand(0x88 | (intensity));
+  stop();
+
+  sendCommand(kDisplayControl | kDisplayOn | intensity);
 }
 
 void MATR::clearDisplay() {

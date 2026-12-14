@@ -76,5 +76,6 @@ void setup() {
 void loop() {
   server.handleClient();
   matr.pollSerial();
+  matr.update();
   matr.scrollLeftString();
 }

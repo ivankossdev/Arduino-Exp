@@ -3,6 +3,11 @@
 void Memory::begin() {
   EEPROM.begin(kCapacity);
   readString();
+
+  dirty = false;
+  hasCommitted = false;
+  lastChangeTime = millis();
+  lastCommitTime = millis();
 }
 
 bool Memory::save(const char *text) {
@@ -20,19 +25,46 @@ bool Memory::save(const char *text) {
     return true;
   }
 
+  memcpy(buffer, text, length);
+  buffer[length] = '\0';
+  if (length < kMaxLength) {
+    memset(buffer + length + 1, 0, kCapacity - length - 1);
+  }
+
+  dirty = true;
+  lastChangeTime = millis();
+  return true;
+}
+
+void Memory::update() {
+  if (!dirty) {
+    return;
+  }
+
+  const unsigned long now = millis();
+  if (now - lastChangeTime < kSaveDebounceMs) {
+    return;
+  }
+  if (hasCommitted && now - lastCommitTime < kSaveMinIntervalMs) {
+    return;
+  }
+
+  const size_t length = strlen(buffer);
   for (size_t i = 0; i < length; i++) {
-    EEPROM.write(i, static_cast<uint8_t>(text[i]));
+    EEPROM.write(i, static_cast<uint8_t>(buffer[i]));
   }
   EEPROM.write(length, 0);
 
+  lastCommitTime = now;
+  hasCommitted = true;
+
   if (!EEPROM.commit()) {
     Serial.println("eeprom error");
-    return false;
+    return;
   }
 
+  dirty = false;
   Serial.println("eeprom write");
-  readString();
-  return true;
 }
 
 bool Memory::pollSerial() {

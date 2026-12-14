@@ -14,8 +14,9 @@ protected:
   uint8_t intensity;
 
 private:
-  void sendCommand(byte cmd);
-  void sendData(byte address, byte data);
+  void start();
+  void stop();
+  void sendCommand(byte command);
   void send(byte data);
   byte dataPin;
   byte clockPin;

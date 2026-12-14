@@ -156,3 +156,13 @@ extern const uint8_t cyr_d18c[8] PROGMEM;
 extern const uint8_t cyr_d18d[8] PROGMEM;
 extern const uint8_t cyr_d18e[8] PROGMEM;
 extern const uint8_t cyr_d18f[8] PROGMEM;
+
+extern const uint8_t s_0x5b[8] PROGMEM;  // [
+extern const uint8_t s_0x5d[8] PROGMEM;  // ]
+extern const uint8_t s_0x5f[8] PROGMEM;  // _
+extern const uint8_t s_0x60[8] PROGMEM;  // `
+extern const uint8_t s_0x7b[8] PROGMEM;  // {
+extern const uint8_t s_0x7d[8] PROGMEM;  // }
+extern const uint8_t s_0x7e[8] PROGMEM;  // ~
+extern const uint8_t cyr_d081[8] PROGMEM;  // Ё
+extern const uint8_t cyr_d191[8] PROGMEM;  // ё

@@ -10,6 +10,7 @@ public:
   void begin();
   bool setMessage(const String &message);
   void pollSerial();
+  void update();
   void setScore(unsigned long stepInterval);
   void scrollLeftString();
 

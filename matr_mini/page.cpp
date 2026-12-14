@@ -171,16 +171,41 @@ const char PAGE_INDEX_HTML[] PROGMEM = R"==(
             </button>
             <div class="hint">
                 Нажмите «Send», чтобы отправить данные. Максимум 511 байт (русская буква — 2 байта).
+                <span id="byteCount">0</span> / 511 байт
             </div>
         </form>
     </div>
     <script>
         (function () {
-            if (typeof TextEncoder === 'undefined') return;
             var form = document.getElementById('sendForm');
             var input = document.getElementById('inputData');
+            var counter = document.getElementById('byteCount');
+
+            function utf8Length(value) {
+                var bytes = 0;
+                for (var i = 0; i < value.length; i++) {
+                    var code = value.charCodeAt(i);
+                    if (code < 0x80) {
+                        bytes += 1;
+                    } else if (code < 0x800) {
+                        bytes += 2;
+                    } else if (code >= 0xD800 && code <= 0xDBFF && i + 1 < value.length &&
+                               value.charCodeAt(i + 1) >= 0xDC00 && value.charCodeAt(i + 1) <= 0xDFFF) {
+                        bytes += 4;
+                        i++;
+                    } else {
+                        bytes += 3;
+                    }
+                }
+                return bytes;
+            }
+
+            function updateCounter() {
+                counter.textContent = utf8Length(input.value);
+            }
+
             form.addEventListener('submit', function (event) {
-                if (new TextEncoder().encode(input.value).length > 511) {
+                if (utf8Length(input.value) > 511) {
                     event.preventDefault();
                     input.setCustomValidity('Слишком длинное сообщение: максимум 511 байт');
                     input.reportValidity();
@@ -188,7 +213,9 @@ const char PAGE_INDEX_HTML[] PROGMEM = R"==(
             });
             input.addEventListener('input', function () {
                 input.setCustomValidity('');
+                updateCounter();
             });
+            updateCounter();
         })();
     </script>
 </body>

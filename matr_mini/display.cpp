@@ -89,9 +89,16 @@ const uint8_t *Display::getAsciiArray(uint8_t ch) const {
     case '>': return s_0x3e;
     case '?': return s_0x3f;
     case '@': return s_0x40;
+    case '[': return s_0x5b;
     case '\\': return s_0x5c;
+    case ']': return s_0x5d;
     case '^': return s_0x5e;
+    case '_': return s_0x5f;
+    case '`': return s_0x60;
+    case '{': return s_0x7b;
     case '|': return s_0x7c;
+    case '}': return s_0x7d;
+    case '~': return s_0x7e;
     default:
       return s_0x3f;
   }
@@ -99,6 +106,7 @@ const uint8_t *Display::getAsciiArray(uint8_t ch) const {
 
 const uint8_t *Display::getCyrillicArray(unsigned short ch) const {
   switch (ch) {
+    case 0xd081: return cyr_d081;
     case 0xd090: return cyr_d090;
     case 0xd091: return cyr_d091;
     case 0xd092: return cyr_d092;
@@ -163,6 +171,7 @@ const uint8_t *Display::getCyrillicArray(unsigned short ch) const {
     case 0xd18d: return cyr_d18d;
     case 0xd18e: return cyr_d18e;
     case 0xd18f: return cyr_d18f;
+    case 0xd191: return cyr_d191;
     default:
       return s_0x3f;
   }
@@ -270,6 +279,10 @@ void Display::pollSerial() {
   if (memory_.pollSerial()) {
     _scrollingActive = true;
   }
+}
+
+void Display::update() {
+  memory_.update();
 }
 
 void Display::setScore(unsigned long stepInterval) {
