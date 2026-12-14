@@ -1,18 +1,24 @@
-#ifndef __MEMHANDLER_H
-#define __MEMHANDLER_H
+#pragma once
 
-#include "Arduino.h"
+#include <Arduino.h>
 #include <EEPROM.h>
 
-class Memory{
+class Memory {
+public:
+  static constexpr size_t kCapacity = 512;
+  static constexpr size_t kMaxLength = kCapacity - 1;
 
-  public:
-    Memory();
-    bool writeString();
-    bool writeString(String &str); 
-    void readString();
-    void clearString();
-    char buffer[512] = {'\0'};
+  void begin();
+  bool save(const char *text);
+  bool pollSerial();
+  const char *data() const { return buffer; }
+
+private:
+  void readString();
+
+  char buffer[kCapacity] = {0};
+  char serialLine[kMaxLength + 1] = {0};
+  size_t serialLength = 0;
+  bool serialOverflow = false;
+  bool skipNextNewline = false;
 };
-
-#endif

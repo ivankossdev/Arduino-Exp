@@ -1,83 +1,94 @@
 #include "MemHandler.h"
 
-Memory::Memory() {
-  Serial.begin(115200);
-  EEPROM.begin(512);
+void Memory::begin() {
+  EEPROM.begin(kCapacity);
   readString();
 }
 
-bool Memory::writeString() {
-  bool write = false;
-
-  if (Serial.available() > 0) {
-    write = true;
-    clearString();
-    String str = Serial.readString();
-
-    if (str.length() <= 512) {
-      int i = 0;
-      do {
-        EEPROM.write(i, str[i]);
-        i++;
-        if (str[i] == '\r' || str[i] == '\n') break;
-      } while (str[i] != '\0');
-      str[i] = '\0';
-
-      if (EEPROM.commit()) {
-        Serial.println("eeprom write");
-        readString();
-      } else {
-        Serial.println("eeprom error");
-      }
-    }
+bool Memory::save(const char *text) {
+  if (text == nullptr) {
+    return false;
   }
 
-  return write;
+  const size_t length = strlen(text);
+  if (length > kMaxLength) {
+    Serial.println("message too long");
+    return false;
+  }
+
+  if (strcmp(buffer, text) == 0) {
+    return true;
+  }
+
+  for (size_t i = 0; i < length; i++) {
+    EEPROM.write(i, static_cast<uint8_t>(text[i]));
+  }
+  EEPROM.write(length, 0);
+
+  if (!EEPROM.commit()) {
+    Serial.println("eeprom error");
+    return false;
+  }
+
+  Serial.println("eeprom write");
+  readString();
+  return true;
 }
 
-bool Memory::writeString(String &str) {
-  bool write = false;
+bool Memory::pollSerial() {
+  bool saved = false;
 
-  clearString();
+  while (Serial.available() > 0) {
+    const int raw = Serial.read();
+    if (raw < 0) {
+      break;
+    }
+    const char c = static_cast<char>(raw);
 
-  if (str.length() <= 512) {
-    int i = 0;
-    do {
-      EEPROM.write(i, str[i]);
-      i++;
-      if (str[i] == '\r' || str[i] == '\n') break;
-    } while (str[i] != '\0');
-    str[i] = '\0';
+    if (c == '\r' || c == '\n') {
+      if (c == '\n' && skipNextNewline) {
+        skipNextNewline = false;
+        continue;
+      }
+      skipNextNewline = (c == '\r');
 
-    if (EEPROM.commit()) {
-      Serial.println("eeprom write");
-      write = true;
-      readString();
+      if (serialOverflow) {
+        Serial.println("serial message too long");
+      } else {
+        serialLine[serialLength] = '\0';
+        if (save(serialLine)) {
+          saved = true;
+        }
+      }
+
+      serialLength = 0;
+      serialOverflow = false;
+      continue;
+    }
+
+    skipNextNewline = false;
+
+    if (serialLength < kMaxLength) {
+      serialLine[serialLength++] = c;
     } else {
-      Serial.println("eeprom error");
+      serialOverflow = true;
     }
   }
 
-  return write;
+  return saved;
 }
 
 void Memory::readString() {
-  int i = 0;
+  size_t i = 0;
 
-  do {
-    if (i > 512) {
-      Serial.println("Error readString()");
-      i = 0;
+  for (; i < kMaxLength; i++) {
+    const char c = static_cast<char>(EEPROM.read(static_cast<int>(i)));
+    if (c == '\0' || c == static_cast<char>(0xFF)) {
       break;
     }
-    buffer[i] = (char)EEPROM.read(i);
-    i++;
-  } while (EEPROM.read(i) != '\0');
+    buffer[i] = c;
+  }
 
   buffer[i] = '\0';
-  Serial.printf("%s\n", buffer);
-}
-
-void Memory::clearString() {
-  for (int i = 0; i < 512; i++) { EEPROM.write(i, 0); }
+  memset(buffer + i, 0, kCapacity - i);
 }

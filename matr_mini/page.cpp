@@ -1,11 +1,6 @@
 #include "page.h"
 
-Page::Page(){
-    mainPage = index();
-}
-
-String Page::index(){
-    static const char index_[] PROGMEM = R"==(
+const char PAGE_INDEX_HTML[] PROGMEM = R"==(
         <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -169,23 +164,33 @@ String Page::index(){
             <div class="input-group">
                 <span class="field-icon">📝</span>
                 <input type="text" name="message" id="inputData" class="input-field" 
-                       placeholder="Введите сообщение" required>
+                       placeholder="Введите сообщение" required maxlength="511">
             </div>
             <button type="submit" class="submit-btn">
                 <span>📨</span> Send
             </button>
             <div class="hint">
-                Нажмите «Send», чтобы отправить данные
+                Нажмите «Send», чтобы отправить данные. Максимум 511 байт (русская буква — 2 байта).
             </div>
         </form>
     </div>
+    <script>
+        (function () {
+            if (typeof TextEncoder === 'undefined') return;
+            var form = document.getElementById('sendForm');
+            var input = document.getElementById('inputData');
+            form.addEventListener('submit', function (event) {
+                if (new TextEncoder().encode(input.value).length > 511) {
+                    event.preventDefault();
+                    input.setCustomValidity('Слишком длинное сообщение: максимум 511 байт');
+                    input.reportValidity();
+                }
+            });
+            input.addEventListener('input', function () {
+                input.setCustomValidity('');
+            });
+        })();
+    </script>
 </body>
 </html>
     )==";
-    return String(index_);
-}
-
-
-
-
-Page page;
