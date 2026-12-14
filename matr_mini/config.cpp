@@ -53,6 +53,7 @@ bool Config::begin() {
 bool Config::apply(const String &ssid,
                    const String &apPassword,
                    const String &adminPassword,
+                   const String &otaPassword,
                    const String &hostname,
                    const String &ip,
                    const String &gateway,
@@ -89,6 +90,14 @@ bool Config::apply(const String &ssid,
       return false;
     }
     copy(candidate.adminPassword, sizeof(candidate.adminPassword), adminPassword);
+  }
+
+  if (otaPassword.length() > 0) {
+    if (!validPassword(otaPassword)) {
+      error = "Пароль OTA: 8–63 печатных ASCII-символа без пробелов";
+      return false;
+    }
+    copy(candidate.otaPassword, sizeof(candidate.otaPassword), otaPassword);
   }
 
   if (hostname.length() > 0) {
@@ -146,6 +155,13 @@ void Config::defaults(Values &v) {
   if (strcmp(v.apPassword, v.adminPassword) == 0) {
     generatePassword(v.adminPassword, kPasswordLength);
   }
+  for (int attempt = 0; attempt < 5; attempt++) {
+    generatePassword(v.otaPassword, kPasswordLength);
+    if (strcmp(v.otaPassword, v.apPassword) != 0 &&
+        strcmp(v.otaPassword, v.adminPassword) != 0) {
+      break;
+    }
+  }
   snprintf(v.ip, sizeof(v.ip), "192.168.0.100");
   snprintf(v.gateway, sizeof(v.gateway), "192.168.0.100");
   snprintf(v.subnet, sizeof(v.subnet), "255.255.255.0");
@@ -163,6 +179,7 @@ bool Config::loadFile(Values &v) {
   bool seenSsid = false;
   bool seenApPassword = false;
   bool seenAdminPassword = false;
+  bool seenOtaPassword = false;
   bool seenHostname = false;
   bool seenIp = false;
   bool seenGateway = false;
@@ -208,6 +225,11 @@ bool Config::loadFile(Values &v) {
         copy(v.adminPassword, sizeof(v.adminPassword), value);
         seenAdminPassword = true;
       }
+    } else if (key == "ota_pass") {
+      if (validPassword(value)) {
+        copy(v.otaPassword, sizeof(v.otaPassword), value);
+        seenOtaPassword = true;
+      }
     } else if (key == "hostname") {
       if (validHostname(value)) {
         copy(v.hostname, sizeof(v.hostname), value);
@@ -231,8 +253,8 @@ bool Config::loadFile(Values &v) {
     }
   }
 
-  return seenSsid && seenApPassword && seenAdminPassword && seenHostname &&
-         seenIp && seenGateway && seenSubnet;
+  return seenSsid && seenApPassword && seenAdminPassword && seenOtaPassword &&
+         seenHostname && seenIp && seenGateway && seenSubnet;
 }
 
 bool Config::writeFile(const Values &v) {
@@ -246,6 +268,9 @@ bool Config::writeFile(const Values &v) {
   content += '\n';
   content += "admin_pass=";
   content += v.adminPassword;
+  content += '\n';
+  content += "ota_pass=";
+  content += v.otaPassword;
   content += '\n';
   content += "hostname=";
   content += v.hostname;

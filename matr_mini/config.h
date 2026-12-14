@@ -8,6 +8,7 @@ public:
   const char *ssid() const { return values.ssid; }
   const char *apPassword() const { return values.apPassword; }
   const char *adminPassword() const { return values.adminPassword; }
+  const char *otaPassword() const { return values.otaPassword; }
   const char *hostname() const { return values.hostname; }
   const char *ip() const { return values.ip; }
   const char *gateway() const { return values.gateway; }
@@ -16,6 +17,7 @@ public:
   bool apply(const String &ssid,
              const String &apPassword,
              const String &adminPassword,
+             const String &otaPassword,
              const String &hostname,
              const String &ip,
              const String &gateway,
@@ -27,6 +29,7 @@ private:
     char ssid[33];
     char apPassword[64];
     char adminPassword[64];
+    char otaPassword[64];
     char hostname[33];
     char ip[16];
     char gateway[16];

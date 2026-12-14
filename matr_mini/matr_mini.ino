@@ -6,6 +6,7 @@
 #include <ESP8266mDNS.h>
 #include <ArduinoOTA.h>
 #include <DNSServer.h>
+#include <IPAddress.h>
 
 Display matr(1);  // установка яркости
 
@@ -16,12 +17,102 @@ ESP8266WebServer server(80);
 
 const uint16_t kDnsPort = 53;
 
+String csrfToken;
+
 const char kAdminUser[] = "admin";
 
+constexpr uint8_t kAuthSlotCount = 8;
+constexpr uint8_t kAuthMaxFailures = 5;
+constexpr unsigned long kAuthWindowMs = 60000;
+constexpr unsigned long kAuthBlockMs = 60000;
+
+struct AuthSlot {
+  bool used = false;
+  IPAddress ip;
+  uint8_t failures = 0;
+  unsigned long windowStart = 0;
+  unsigned long blockedUntil = 0;
+};
+
+AuthSlot authSlots[kAuthSlotCount];
+
+AuthSlot *findAuthSlot(const IPAddress &ip) {
+  AuthSlot *freeSlot = nullptr;
+  for (uint8_t i = 0; i < kAuthSlotCount; i++) {
+    if (authSlots[i].used && authSlots[i].ip == ip) {
+      return &authSlots[i];
+    }
+    if (!authSlots[i].used && freeSlot == nullptr) {
+      freeSlot = &authSlots[i];
+    }
+  }
+
+  AuthSlot *slot = freeSlot;
+  if (slot == nullptr) {
+    slot = &authSlots[0];
+    for (uint8_t i = 1; i < kAuthSlotCount; i++) {
+      if (authSlots[i].blockedUntil < slot->blockedUntil) {
+        slot = &authSlots[i];
+      }
+    }
+  }
+
+  slot->used = true;
+  slot->ip = ip;
+  slot->failures = 0;
+  slot->windowStart = 0;
+  slot->blockedUntil = 0;
+  return slot;
+}
+
+void sendTooManyRequests() {
+  server.sendHeader("Retry-After", String(kAuthBlockMs / 1000));
+  server.send(429, "text/plain; charset=utf-8",
+              "Слишком много неудачных попыток входа. Попробуйте позже.");
+}
+
 bool requireAuthentication() {
+  const IPAddress ip = server.client().remoteIP();
+  AuthSlot *slot = findAuthSlot(ip);
+  const unsigned long now = millis();
+
+  if (slot->blockedUntil != 0) {
+    if (static_cast<long>(now - slot->blockedUntil) < 0) {
+      sendTooManyRequests();
+      return false;
+    }
+    slot->blockedUntil = 0;
+    slot->failures = 0;
+    slot->windowStart = now;
+  }
+
+  if (!server.hasHeader("Authorization")) {
+    server.requestAuthentication(BASIC_AUTH, "matr_mini", "Authentication required");
+    return false;
+  }
+
   if (server.authenticate(kAdminUser, config.adminPassword())) {
+    slot->failures = 0;
+    slot->windowStart = 0;
+    slot->blockedUntil = 0;
     return true;
   }
+
+  if (slot->windowStart == 0 || now - slot->windowStart >= kAuthWindowMs) {
+    slot->windowStart = now;
+    slot->failures = 0;
+  }
+  slot->failures++;
+
+  if (slot->failures >= kAuthMaxFailures) {
+    slot->blockedUntil = now + kAuthBlockMs;
+    slot->failures = 0;
+    Serial.print("Auth blocked for ");
+    Serial.println(ip.toString());
+    sendTooManyRequests();
+    return false;
+  }
+
   server.requestAuthentication(BASIC_AUTH, "matr_mini", "Authentication required");
   return false;
 }
@@ -43,6 +134,77 @@ String escapeHtml(const String &value) {
   }
 
   return escaped;
+}
+
+String extractOrigin(const String &url) {
+  const int scheme = url.indexOf("://");
+  if (scheme < 0) {
+    return String();
+  }
+  const int hostStart = scheme + 3;
+  const int pathStart = url.indexOf('/', hostStart);
+  if (pathStart < 0) {
+    return url;
+  }
+  return url.substring(0, pathStart);
+}
+
+bool isAllowedOrigin(const String &origin) {
+  String normalized = origin;
+  normalized.toLowerCase();
+  if (normalized.endsWith("/")) {
+    normalized.remove(normalized.length() - 1);
+  }
+  if (normalized.endsWith(":80")) {
+    normalized.remove(normalized.length() - 3);
+  }
+
+  String host = config.hostname();
+  host.toLowerCase();
+  const String ipOrigin = "http://" + WiFi.softAPIP().toString();
+  return normalized == ipOrigin ||
+         normalized == "http://" + host ||
+         normalized == "http://" + host + ".local";
+}
+
+bool isSameOriginRequest() {
+  if (server.hasHeader("Origin")) {
+    return isAllowedOrigin(server.header("Origin"));
+  }
+  if (server.hasHeader("Referer")) {
+    return isAllowedOrigin(extractOrigin(server.header("Referer")));
+  }
+  return true;
+}
+
+bool hasValidCsrfCookie() {
+  if (!server.hasHeader("Cookie")) {
+    return false;
+  }
+
+  const String cookies = server.header("Cookie");
+  int start = 0;
+  while (start < static_cast<int>(cookies.length())) {
+    int end = cookies.indexOf(';', start);
+    if (end < 0) {
+      end = cookies.length();
+    }
+    String part = cookies.substring(start, end);
+    part.trim();
+    if (part == "matr_csrf=" + csrfToken) {
+      return true;
+    }
+    start = end + 1;
+  }
+  return false;
+}
+
+bool hasValidCsrfRequest() {
+  return hasValidCsrfCookie() && isSameOriginRequest();
+}
+
+void sendCsrfCookie() {
+  server.sendHeader("Set-Cookie", "matr_csrf=" + csrfToken + "; Path=/; HttpOnly; SameSite=Strict");
 }
 
 void sendErrorPage(int code,
@@ -86,6 +248,7 @@ void sendErrorPage(int code,
   html += backLabel;
   html += "</a></p></div></body></html>";
 
+  sendCsrfCookie();
   server.send(code, "text/html; charset=utf-8", html);
 }
 
@@ -105,6 +268,7 @@ void handleCaptivePortalProbe() {
 }
 
 void handlePortalPage() {
+  sendCsrfCookie();
   server.send_P(200, "text/html; charset=utf-8", PAGE_INDEX_HTML);
 }
 
@@ -138,6 +302,7 @@ void handleRoot() {
   if (!requireAuthentication()) {
     return;
   }
+  sendCsrfCookie();
   server.send_P(200, "text/html; charset=utf-8", PAGE_INDEX_HTML);
 }
 
@@ -149,6 +314,16 @@ void handleForm() {
   if (server.method() != HTTP_POST) {
     server.sendHeader("Allow", "POST");
     sendErrorPage(405, "Метод не поддерживается", String(), false, "/", "← На главную");
+    return;
+  }
+
+  if (!hasValidCsrfRequest()) {
+    sendErrorPage(403,
+                  "Запрос устарел. Обновите страницу и повторите отправку.",
+                  String(),
+                  false,
+                  "/portal",
+                  "← Вернуться к форме");
     return;
   }
 
@@ -196,6 +371,7 @@ void handleConfig() {
     html.replace("{{SUBNET}}", escapeHtml(config.subnet()));
     // SSID заменяется последним: в имени сети могут встретиться строки вида {{IP}}.
     html.replace("{{SSID}}", escapeHtml(config.ssid()));
+    sendCsrfCookie();
     server.send(200, "text/html; charset=utf-8", html);
     return;
   }
@@ -206,9 +382,20 @@ void handleConfig() {
     return;
   }
 
+  if (!hasValidCsrfRequest()) {
+    sendErrorPage(403,
+                  "Запрос устарел. Обновите страницу настроек и повторите.",
+                  String(),
+                  false,
+                  "/config",
+                  "← Вернуться к настройкам");
+    return;
+  }
+
   String ssid = server.hasArg("ssid") ? server.arg("ssid") : String();
   String apPassword = server.hasArg("ap_password") ? server.arg("ap_password") : String();
   String adminPassword = server.hasArg("admin_password") ? server.arg("admin_password") : String();
+  String otaPassword = server.hasArg("ota_password") ? server.arg("ota_password") : String();
   String hostname = server.hasArg("hostname") ? server.arg("hostname") : String();
   String ip = server.hasArg("ip") ? server.arg("ip") : String();
   String gateway = server.hasArg("gateway") ? server.arg("gateway") : String();
@@ -221,7 +408,7 @@ void handleConfig() {
   subnet.trim();
 
   String error;
-  if (!config.apply(ssid, apPassword, adminPassword, hostname, ip, gateway, subnet, error)) {
+  if (!config.apply(ssid, apPassword, adminPassword, otaPassword, hostname, ip, gateway, subnet, error)) {
     String message = "Не удалось применить настройки: ";
     message += error;
     sendErrorPage(400, message, String(), false, "/config", "← Вернуться к настройкам");
@@ -285,6 +472,8 @@ void setup() {
   Serial.print(kAdminUser);
   Serial.print(" / ");
   Serial.println(config.adminPassword());
+  Serial.print("OTA password: ");
+  Serial.println(config.otaPassword());
   Serial.print("Web UI: http://");
   Serial.println(config.ip());
   Serial.print("mDNS: http://");
@@ -319,6 +508,12 @@ void setup() {
     Serial.println("DNS captive portal start failed");
   }
 
+  char token[17];
+  snprintf(token, sizeof(token), "%08lX%08lX",
+           static_cast<unsigned long>(ESP.random()),
+           static_cast<unsigned long>(ESP.random()));
+  csrfToken = token;
+
   server.on("/", handleRoot);
   server.on("/portal", handlePortalPage);
   server.on("/postform/", handleForm);
@@ -338,7 +533,7 @@ void setup() {
   Serial.println("HTTP server started");
 
   ArduinoOTA.setHostname(config.hostname());
-  ArduinoOTA.setPassword(config.adminPassword());
+  ArduinoOTA.setPassword(config.otaPassword());
   ArduinoOTA.onStart([]() { Serial.println("OTA: start"); });
   ArduinoOTA.onEnd([]() { Serial.println("OTA: done"); });
   ArduinoOTA.onError([](ota_error_t error) {

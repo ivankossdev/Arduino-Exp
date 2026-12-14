@@ -319,7 +319,7 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
 <body>
     <div class="box">
         <h2>Настройки устройства</h2>
-        <p class="note">Логин веб-интерфейса и OTA: <strong>admin</strong></p>
+        <p class="note">Логин веб-интерфейса: <strong>admin</strong>. OTA использует отдельный пароль.</p>
         <form method="post" action="/config">
             <label for="ssid">Имя Wi-Fi сети (AP SSID)</label>
             <input type="text" id="ssid" name="ssid" value="{{SSID}}" maxlength="32" required>
@@ -329,6 +329,9 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
 
             <label for="admin_password">Новый пароль администратора (пусто — не менять)</label>
             <input type="password" id="admin_password" name="admin_password" autocomplete="new-password" minlength="8" maxlength="63">
+
+            <label for="ota_password">Новый пароль OTA (пусто — не менять)</label>
+            <input type="password" id="ota_password" name="ota_password" autocomplete="new-password" minlength="8" maxlength="63">
 
             <label for="hostname">Имя хоста (mDNS)</label>
             <input type="text" id="hostname" name="hostname" value="{{HOSTNAME}}" maxlength="32" required>
