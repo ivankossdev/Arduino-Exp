@@ -90,7 +90,7 @@ void sendErrorPage(int code,
 }
 
 void sendPortalRedirect() {
-  const String location = "http://" + WiFi.softAPIP().toString() + "/";
+  const String location = "http://" + WiFi.softAPIP().toString() + "/portal";
 
   server.sendHeader("Location", location, true);
   server.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -102,6 +102,10 @@ void sendPortalRedirect() {
 
 void handleCaptivePortalProbe() {
   sendPortalRedirect();
+}
+
+void handlePortalPage() {
+  server.send_P(200, "text/html; charset=utf-8", PAGE_INDEX_HTML);
 }
 
 bool redirectForeignHost() {
@@ -316,6 +320,7 @@ void setup() {
   }
 
   server.on("/", handleRoot);
+  server.on("/portal", handlePortalPage);
   server.on("/postform/", handleForm);
   server.on("/config", handleConfig);
   server.on("/generate_204", handleCaptivePortalProbe);
