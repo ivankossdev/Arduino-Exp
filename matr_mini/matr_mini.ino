@@ -200,11 +200,25 @@ bool hasValidCsrfCookie() {
 }
 
 bool hasValidCsrfRequest() {
+  if (server.hasArg("csrf") && server.arg("csrf") == csrfToken) {
+    return true;
+  }
   return hasValidCsrfCookie() && isSameOriginRequest();
 }
 
 void sendCsrfCookie() {
   server.sendHeader("Set-Cookie", "matr_csrf=" + csrfToken + "; Path=/; HttpOnly; SameSite=Strict");
+}
+
+void sendIndexPage() {
+  String html = String(PAGE_INDEX_HTML);
+  html.replace("{{CSRF}}", csrfToken);
+
+  server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  server.sendHeader("Pragma", "no-cache");
+  server.sendHeader("Expires", "-1");
+  sendCsrfCookie();
+  server.send(200, "text/html; charset=utf-8", html);
 }
 
 void sendErrorPage(int code,
@@ -237,7 +251,9 @@ void sendErrorPage(int code,
 
   if (showRetry) {
     html += "<form method=\"post\" action=\"/postform/\">"
-            "<input type=\"text\" name=\"message\" value=\"";
+            "<input type=\"hidden\" name=\"csrf\" value=\"";
+    html += csrfToken;
+    html += "\"><input type=\"text\" name=\"message\" value=\"";
     html += escapeHtml(retryValue);
     html += "\" required><button type=\"submit\">Повторить</button></form>";
   }
@@ -248,6 +264,9 @@ void sendErrorPage(int code,
   html += backLabel;
   html += "</a></p></div></body></html>";
 
+  server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  server.sendHeader("Pragma", "no-cache");
+  server.sendHeader("Expires", "-1");
   sendCsrfCookie();
   server.send(code, "text/html; charset=utf-8", html);
 }
@@ -268,8 +287,7 @@ void handleCaptivePortalProbe() {
 }
 
 void handlePortalPage() {
-  sendCsrfCookie();
-  server.send_P(200, "text/html; charset=utf-8", PAGE_INDEX_HTML);
+  sendIndexPage();
 }
 
 bool redirectForeignHost() {
@@ -302,8 +320,7 @@ void handleRoot() {
   if (!requireAuthentication()) {
     return;
   }
-  sendCsrfCookie();
-  server.send_P(200, "text/html; charset=utf-8", PAGE_INDEX_HTML);
+  sendIndexPage();
 }
 
 void handleForm() {
@@ -383,12 +400,16 @@ void handleConfig() {
 
   if (server.method() == HTTP_GET) {
     String html = String(PAGE_CONFIG_HTML);
+    html.replace("{{CSRF}}", csrfToken);
     html.replace("{{HOSTNAME}}", escapeHtml(config.hostname()));
     html.replace("{{IP}}", escapeHtml(config.ip()));
     html.replace("{{GATEWAY}}", escapeHtml(config.gateway()));
     html.replace("{{SUBNET}}", escapeHtml(config.subnet()));
     // SSID заменяется последним: в имени сети могут встретиться строки вида {{IP}}.
     html.replace("{{SSID}}", escapeHtml(config.ssid()));
+    server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    server.sendHeader("Pragma", "no-cache");
+    server.sendHeader("Expires", "-1");
     sendCsrfCookie();
     server.send(200, "text/html; charset=utf-8", html);
     return;

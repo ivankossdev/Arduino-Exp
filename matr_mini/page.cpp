@@ -161,6 +161,7 @@ const char PAGE_INDEX_HTML[] PROGMEM = R"==(
         <div class="greeting-text">Введите строку для отправки</div>
 
         <form class="action-form" id="sendForm" action="/postform/" method="post">
+            <input type="hidden" name="csrf" value="{{CSRF}}">
             <div class="input-group">
                 <span class="field-icon">📝</span>
                 <input type="text" name="message" id="inputData" class="input-field" 
@@ -321,6 +322,7 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
         <h2>Настройки устройства</h2>
         <p class="note">Логин веб-интерфейса: <strong>admin</strong>. OTA использует отдельный пароль.</p>
         <form method="post" action="/config">
+            <input type="hidden" name="csrf" value="{{CSRF}}">
             <label for="ssid">Имя Wi-Fi сети (AP SSID)</label>
             <input type="text" id="ssid" name="ssid" value="{{SSID}}" maxlength="32" required>
 

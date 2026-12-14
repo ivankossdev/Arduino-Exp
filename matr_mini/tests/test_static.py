@@ -208,6 +208,7 @@ if index_match and config_match:
     index_fields = set(re.findall(r'<input\b[^>]*\bname="([^"]+)"', index_html))
     config_fields = set(re.findall(r'<input\b[^>]*\bname="([^"]+)"', config_html))
     expected_config_fields = {
+        "csrf",
         "ssid",
         "ap_password",
         "admin_password",
@@ -218,7 +219,12 @@ if index_match and config_match:
         "subnet",
     }
 
-    check(index_fields == {"message"}, f"unexpected main form fields: {index_fields}")
+    check(
+        index_fields == {"message", "csrf"},
+        f"unexpected main form fields: {index_fields}",
+    )
+    check("{{CSRF}}" in index_html, "main form has no CSRF placeholder")
+    check("{{CSRF}}" in config_html, "config form has no CSRF placeholder")
     check(
         config_fields == expected_config_fields,
         f"unexpected config form fields: {config_fields}",
