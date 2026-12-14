@@ -4,6 +4,7 @@
 
 namespace {
 constexpr char kConfigPath[] = "/config.txt";
+constexpr char kConfigBackupPath[] = "/config.bak";
 constexpr char kConfigTempPath[] = "/config.tmp";
 constexpr size_t kPasswordLength = 12;
 constexpr char kPasswordAlphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
@@ -32,7 +33,10 @@ bool Config::begin() {
   defaults(values);
 
   if (LittleFS.exists(kConfigPath)) {
-    if (!loadFile(values)) {
+    if (!loadFile(values, kConfigPath)) {
+      if (LittleFS.exists(kConfigPath)) {
+        LittleFS.remove(kConfigPath);
+      }
       if (!writeFile(values)) {
         Serial.println("config repair failed");
         return false;
@@ -40,11 +44,19 @@ bool Config::begin() {
       Serial.println("config repaired");
     }
   } else {
+    const bool hasBackup = LittleFS.exists(kConfigBackupPath);
+    const bool restored = hasBackup && loadFile(values, kConfigBackupPath);
     if (!writeFile(values)) {
       Serial.println("config create failed");
       return false;
     }
-    Serial.println("config created");
+    if (restored) {
+      Serial.println("config restored from backup");
+    } else if (hasBackup) {
+      Serial.println("config partially restored from backup");
+    } else {
+      Serial.println("config created");
+    }
   }
 
   return true;
@@ -167,8 +179,8 @@ void Config::defaults(Values &v) {
   snprintf(v.subnet, sizeof(v.subnet), "255.255.255.0");
 }
 
-bool Config::loadFile(Values &v) {
-  File file = LittleFS.open(kConfigPath, "r");
+bool Config::loadFile(Values &v, const char *path) {
+  File file = LittleFS.open(path, "r");
   if (!file) {
     return false;
   }
@@ -300,8 +312,19 @@ bool Config::writeFile(const Values &v) {
     return false;
   }
 
+  if (LittleFS.exists(kConfigPath)) {
+    if (!LittleFS.rename(kConfigPath, kConfigBackupPath)) {
+      Serial.println("config backup rotate failed");
+      LittleFS.remove(kConfigTempPath);
+      return false;
+    }
+  }
+
   if (!LittleFS.rename(kConfigTempPath, kConfigPath)) {
     Serial.println("config rename failed");
+    if (LittleFS.exists(kConfigBackupPath)) {
+      LittleFS.rename(kConfigBackupPath, kConfigPath);
+    }
     LittleFS.remove(kConfigTempPath);
     return false;
   }

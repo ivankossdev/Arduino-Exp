@@ -37,7 +37,7 @@ private:
   };
 
   static void defaults(Values &v);
-  static bool loadFile(Values &v);
+  static bool loadFile(Values &v, const char *path);
   static bool writeFile(const Values &v);
   static bool validSsid(const String &value);
   static bool validPassword(const String &value);

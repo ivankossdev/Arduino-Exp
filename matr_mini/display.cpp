@@ -268,12 +268,12 @@ bool Display::begin() {
   return storageReady;
 }
 
-bool Display::setMessage(const String &message) {
-  if (!memory_.save(message.c_str())) {
-    return false;
+SaveResult Display::setMessage(const String &message) {
+  const SaveResult result = memory_.save(message.c_str());
+  if (result == SaveResult::Ok) {
+    _scrollingActive = true;
   }
-  _scrollingActive = true;
-  return true;
+  return result;
 }
 
 void Display::pollSerial() {

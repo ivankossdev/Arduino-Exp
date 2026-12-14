@@ -344,13 +344,31 @@ void handleForm() {
     return;
   }
 
-  if (!matr.setMessage(message)) {
-    sendErrorPage(500,
-                  "Не удалось сохранить сообщение: ошибка файловой системы. Подробности в Serial.",
-                  message,
-                  true,
-                  "/",
-                  "← Вернуться к форме");
+  const SaveResult result = matr.setMessage(message);
+  if (result != SaveResult::Ok) {
+    if (result == SaveResult::RateLimited) {
+      server.sendHeader("Retry-After", String(Memory::kMinWriteIntervalMs / 1000));
+      sendErrorPage(429,
+                    "Сообщение изменено слишком недавно. Подождите 2 секунды и повторите.",
+                    message,
+                    true,
+                    "/portal",
+                    "← Вернуться к форме");
+    } else if (result == SaveResult::TooLong) {
+      sendErrorPage(413,
+                    "Сообщение слишком длинное: максимум 511 байт.",
+                    message.length() <= 1024 ? message : String(),
+                    true,
+                    "/portal",
+                    "← Вернуться к форме");
+    } else {
+      sendErrorPage(500,
+                    "Не удалось сохранить сообщение: ошибка файловой системы. Подробности в Serial.",
+                    message,
+                    true,
+                    "/portal",
+                    "← Вернуться к форме");
+    }
     return;
   }
 

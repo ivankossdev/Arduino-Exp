@@ -8,7 +8,7 @@ public:
   using MATR::MATR;
 
   bool begin();
-  bool setMessage(const String &message);
+  SaveResult setMessage(const String &message);
   void pollSerial();
   void setScore(unsigned long stepInterval);
   void scrollLeftString();

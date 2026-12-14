@@ -4,6 +4,7 @@
 
 namespace {
 constexpr char kMessagePath[] = "/message.txt";
+constexpr char kBackupPath[] = "/message.bak";
 constexpr char kTempPath[] = "/message.tmp";
 }
 
@@ -13,6 +14,8 @@ bool Memory::begin() {
   serialLength = 0;
   serialOverflow = false;
   skipNextNewline = false;
+  hasWritten = false;
+  lastWriteTime = 0;
 
   if (!LittleFS.begin()) {
     Serial.println("LittleFS mount failed");
@@ -23,34 +26,42 @@ bool Memory::begin() {
   if (LittleFS.exists(kTempPath)) {
     LittleFS.remove(kTempPath);
   }
-  if (!LittleFS.exists(kMessagePath)) {
+  if (!LittleFS.exists(kMessagePath) && !LittleFS.exists(kBackupPath)) {
     migrateFromEeprom();
   }
   load();
   return true;
 }
 
-bool Memory::save(const char *text) {
+SaveResult Memory::save(const char *text) {
   if (text == nullptr) {
-    return false;
+    return SaveResult::IoError;
   }
   if (!mounted) {
     Serial.println("LittleFS is not mounted");
-    return false;
+    return SaveResult::IoError;
   }
 
   const size_t length = strlen(text);
   if (length > kMaxLength) {
     Serial.println("message too long");
-    return false;
+    return SaveResult::TooLong;
   }
 
   if (strcmp(buffer, text) == 0) {
-    return true;
+    return SaveResult::Ok;
   }
 
-  if (!writeMessage(text, length)) {
-    return false;
+  if (hasWritten && millis() - lastWriteTime < kMinWriteIntervalMs) {
+    Serial.println("message rate limited");
+    return SaveResult::RateLimited;
+  }
+
+  const bool success = writeMessage(text, length);
+  lastWriteTime = millis();
+  hasWritten = true;
+  if (!success) {
+    return SaveResult::IoError;
   }
 
   memcpy(buffer, text, length);
@@ -58,7 +69,7 @@ bool Memory::save(const char *text) {
   if (length < kMaxLength) {
     memset(buffer + length + 1, 0, kCapacity - length - 1);
   }
-  return true;
+  return SaveResult::Ok;
 }
 
 bool Memory::writeMessage(const char *text, size_t length) {
@@ -77,8 +88,19 @@ bool Memory::writeMessage(const char *text, size_t length) {
     return false;
   }
 
+  if (LittleFS.exists(kMessagePath)) {
+    if (!LittleFS.rename(kMessagePath, kBackupPath)) {
+      Serial.println("LittleFS backup rotate failed");
+      LittleFS.remove(kTempPath);
+      return false;
+    }
+  }
+
   if (!LittleFS.rename(kTempPath, kMessagePath)) {
     Serial.println("LittleFS rename failed");
+    if (LittleFS.exists(kBackupPath)) {
+      LittleFS.rename(kBackupPath, kMessagePath);
+    }
     LittleFS.remove(kTempPath);
     return false;
   }
@@ -118,27 +140,49 @@ bool Memory::migrateFromEeprom() {
   return true;
 }
 
-void Memory::load() {
-  memset(buffer, 0, kCapacity);
-
-  File file = LittleFS.open(kMessagePath, "r");
+bool Memory::loadFrom(const char *path) {
+  File file = LittleFS.open(path, "r");
   if (!file) {
-    return;
+    return false;
   }
 
-  size_t size = file.size();
+  const size_t size = file.size();
   if (size > kMaxLength) {
-    Serial.println("message file too long, truncated");
-    size = kMaxLength;
+    file.close();
+    return false;
   }
 
   const size_t count = file.readBytes(buffer, size);
   file.close();
+  if (count != size) {
+    return false;
+  }
 
   buffer[count] = '\0';
   if (count < kMaxLength) {
     memset(buffer + count + 1, 0, kCapacity - count - 1);
   }
+  return true;
+}
+
+void Memory::load() {
+  memset(buffer, 0, kCapacity);
+
+  if (loadFrom(kMessagePath)) {
+    return;
+  }
+
+  if (LittleFS.exists(kMessagePath)) {
+    Serial.println("message main file invalid, removed");
+    LittleFS.remove(kMessagePath);
+  }
+
+  if (loadFrom(kBackupPath)) {
+    Serial.println("message restored from backup");
+    return;
+  }
+
+  memset(buffer, 0, kCapacity);
 }
 
 bool Memory::pollSerial() {
@@ -162,7 +206,7 @@ bool Memory::pollSerial() {
         Serial.println("serial message too long");
       } else {
         serialLine[serialLength] = '\0';
-        if (save(serialLine)) {
+        if (save(serialLine) == SaveResult::Ok) {
           saved = true;
         }
       }
