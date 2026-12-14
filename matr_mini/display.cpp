@@ -251,9 +251,9 @@ const uint8_t *Display::glyphForChar(const char *text, unsigned int index, int &
   return s_0x3f;
 }
 
-void Display::begin() {
+bool Display::begin() {
   MATR::begin();
-  memory_.begin();
+  const bool storageReady = memory_.begin();
   clearDisplay();
   showDisplay();
 
@@ -265,6 +265,7 @@ void Display::begin() {
   _glyphLoaded = false;
   _scrollingActive = false;
   _blankShown = true;
+  return storageReady;
 }
 
 bool Display::setMessage(const String &message) {
@@ -279,10 +280,6 @@ void Display::pollSerial() {
   if (memory_.pollSerial()) {
     _scrollingActive = true;
   }
-}
-
-void Display::update() {
-  memory_.update();
 }
 
 void Display::setScore(unsigned long stepInterval) {

@@ -164,15 +164,18 @@ const char PAGE_INDEX_HTML[] PROGMEM = R"==(
             <div class="input-group">
                 <span class="field-icon">📝</span>
                 <input type="text" name="message" id="inputData" class="input-field" 
-                       placeholder="Введите сообщение" required maxlength="511">
+                       placeholder="Введите сообщение" required>
             </div>
             <button type="submit" class="submit-btn">
                 <span>📨</span> Send
             </button>
             <div class="hint">
                 Нажмите «Send», чтобы отправить данные. Максимум 511 байт (русская буква — 2 байта).
-                <span id="byteCount">0</span> / 511 байт
+                <span id="byteCounter" style="display: none"><span id="byteCount">0</span> / 511 байт</span>
             </div>
+            <noscript>
+                <div class="hint">JavaScript отключён: длина сообщения будет проверена на сервере.</div>
+            </noscript>
         </form>
     </div>
     <script>
@@ -180,6 +183,7 @@ const char PAGE_INDEX_HTML[] PROGMEM = R"==(
             var form = document.getElementById('sendForm');
             var input = document.getElementById('inputData');
             var counter = document.getElementById('byteCount');
+            var counterWrap = document.getElementById('byteCounter');
 
             function utf8Length(value) {
                 var bytes = 0;
@@ -204,6 +208,7 @@ const char PAGE_INDEX_HTML[] PROGMEM = R"==(
                 counter.textContent = utf8Length(input.value);
             }
 
+            counterWrap.style.display = 'inline';
             form.addEventListener('submit', function (event) {
                 if (utf8Length(input.value) > 511) {
                     event.preventDefault();

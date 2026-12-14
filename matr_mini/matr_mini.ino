@@ -17,12 +17,12 @@ void handleRoot() {
 void handleForm() {
   if (server.method() != HTTP_POST) {
     server.sendHeader("Allow", "POST");
-    server.send(405, "text/plain", "Method Not Allowed");
+    server.send(405, "text/plain; charset=utf-8", "Метод не поддерживается");
     return;
   }
 
   if (!server.hasArg("message")) {
-    server.send(400, "text/plain", "Missing 'message' argument");
+    server.send(400, "text/plain; charset=utf-8", "Не передан параметр message");
     return;
   }
 
@@ -30,12 +30,12 @@ void handleForm() {
   message.trim();
 
   if (message.length() > Memory::kMaxLength) {
-    server.send(413, "text/plain", "Message is too long: maximum is 511 UTF-8 bytes");
+    server.send(413, "text/plain; charset=utf-8", "Сообщение слишком длинное: максимум 511 байт UTF-8");
     return;
   }
 
   if (!matr.setMessage(message)) {
-    server.send(500, "text/plain", "Failed to save message");
+    server.send(500, "text/plain; charset=utf-8", "Не удалось сохранить сообщение: ошибка файловой системы. Подробности в Serial.");
     return;
   }
 
@@ -44,7 +44,7 @@ void handleForm() {
 }
 
 void handleNotFound() {
-  server.send(404, "text/plain", "File Not Found");
+  server.send(404, "text/plain; charset=utf-8", "Файл не найден");
 }
 
 void setup() {
@@ -69,13 +69,14 @@ void setup() {
   server.begin();
   Serial.println("HTTP server started");
 
-  matr.begin();
+  if (!matr.begin()) {
+    Serial.println("Storage initialization failed");
+  }
   matr.setScore(100);
 }
 
 void loop() {
   server.handleClient();
   matr.pollSerial();
-  matr.update();
   matr.scrollLeftString();
 }

@@ -7,10 +7,9 @@ class Display : public MATR {
 public:
   using MATR::MATR;
 
-  void begin();
+  bool begin();
   bool setMessage(const String &message);
   void pollSerial();
-  void update();
   void setScore(unsigned long stepInterval);
   void scrollLeftString();
 
