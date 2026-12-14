@@ -107,6 +107,15 @@ const uint8_t *Display::getAsciiArray(uint8_t ch) const {
 const uint8_t *Display::getCyrillicArray(unsigned short ch) const {
   switch (ch) {
     case 0xd081: return cyr_d081;
+    case 0xd083: return cyr_d083;
+    case 0xd084: return cyr_d084;
+    case 0xd085: return s_S;
+    case 0xd086: return s_I;
+    case 0xd087: return cyr_d087;
+    case 0xd088: return s_J;
+    case 0xd08c: return cyr_d08c;
+    case 0xd08d: return cyr_d08d;
+    case 0xd08e: return cyr_d08e;
     case 0xd090: return cyr_d090;
     case 0xd091: return cyr_d091;
     case 0xd092: return cyr_d092;
@@ -172,6 +181,17 @@ const uint8_t *Display::getCyrillicArray(unsigned short ch) const {
     case 0xd18e: return cyr_d18e;
     case 0xd18f: return cyr_d18f;
     case 0xd191: return cyr_d191;
+    case 0xd193: return cyr_d193;
+    case 0xd194: return cyr_d194;
+    case 0xd195: return s_s;
+    case 0xd196: return s_i;
+    case 0xd197: return cyr_d197;
+    case 0xd198: return s_j;
+    case 0xd19c: return cyr_d19c;
+    case 0xd19d: return cyr_d19d;
+    case 0xd19e: return cyr_d19e;
+    case 0xd290: return cyr_d290;
+    case 0xd291: return cyr_d291;
     default:
       return s_0x3f;
   }
@@ -211,6 +231,27 @@ void Display::sliceShapeByCordY(const uint8_t *shape, int position) {
   }
 }
 
+const uint8_t *Display::getExtendedGlyph(unsigned int codepoint) const {
+  switch (codepoint) {
+    case 0x00A0: return s_0x20;
+    case 0x00AB: return uni_00ab;
+    case 0x00BB: return uni_00bb;
+    case 0x00B0: return uni_00b0;
+    case 0x2010: return s_0x2d;
+    case 0x2011: return s_0x2d;
+    case 0x2013: return uni_2013;
+    case 0x2014: return s_0x2d;
+    case 0x2018: return s_0x27;
+    case 0x2019: return s_0x27;
+    case 0x201C: return s_0x22;
+    case 0x201D: return s_0x22;
+    case 0x2026: return uni_2026;
+    case 0x2212: return s_0x2d;
+    default:
+      return s_0x3f;
+  }
+}
+
 const uint8_t *Display::glyphForChar(const char *text, unsigned int index, int &consumed) const {
   const uint8_t first = static_cast<uint8_t>(text[index]);
   if (first < 0x80) {
@@ -241,14 +282,32 @@ const uint8_t *Display::glyphForChar(const char *text, unsigned int index, int &
   }
 
   consumed = length;
+  const uint8_t second = static_cast<uint8_t>(text[index + 1]);
 
-  if (length == 2 && (first == 0xD0 || first == 0xD1)) {
-    const unsigned short raw = (static_cast<unsigned short>(first) << 8) |
-                               static_cast<uint8_t>(text[index + 1]);
-    return getCyrillicArray(raw);
+  if (length == 2) {
+    if (first >= 0xD0 && first <= 0xD3) {
+      const unsigned short raw = (static_cast<unsigned short>(first) << 8) | second;
+      return getCyrillicArray(raw);
+    }
+    const unsigned int codepoint = ((first & 0x1F) << 6) | (second & 0x3F);
+    return getExtendedGlyph(codepoint);
   }
 
-  return s_0x3f;
+  if (length == 3) {
+    const uint8_t third = static_cast<uint8_t>(text[index + 2]);
+    const unsigned int codepoint = ((first & 0x0F) << 12) |
+                                   ((second & 0x3F) << 6) |
+                                   (third & 0x3F);
+    return getExtendedGlyph(codepoint);
+  }
+
+  const uint8_t third = static_cast<uint8_t>(text[index + 2]);
+  const uint8_t fourth = static_cast<uint8_t>(text[index + 3]);
+  const unsigned int codepoint = ((first & 0x07) << 18) |
+                                 ((second & 0x3F) << 12) |
+                                 ((third & 0x3F) << 6) |
+                                 (fourth & 0x3F);
+  return getExtendedGlyph(codepoint);
 }
 
 bool Display::begin() {

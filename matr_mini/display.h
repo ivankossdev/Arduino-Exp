@@ -17,6 +17,7 @@ protected:
   uint8_t reverseChar(uint8_t ch) const;
   const uint8_t *getAsciiArray(uint8_t ch) const;
   const uint8_t *getCyrillicArray(unsigned short ch) const;
+  const uint8_t *getExtendedGlyph(unsigned int codepoint) const;
   int getWidthShape(const uint8_t *fig) const;
   void sliceShapeByCordY(const uint8_t *shape, int position);
 

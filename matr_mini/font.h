@@ -166,3 +166,23 @@ extern const uint8_t s_0x7d[8] PROGMEM;  // }
 extern const uint8_t s_0x7e[8] PROGMEM;  // ~
 extern const uint8_t cyr_d081[8] PROGMEM;  // Ё
 extern const uint8_t cyr_d191[8] PROGMEM;  // ё
+
+extern const uint8_t cyr_d083[8] PROGMEM;  // Ѓ
+extern const uint8_t cyr_d084[8] PROGMEM;  // Є
+extern const uint8_t cyr_d087[8] PROGMEM;  // Ї
+extern const uint8_t cyr_d08c[8] PROGMEM;  // Ќ
+extern const uint8_t cyr_d08d[8] PROGMEM;  // Ѝ
+extern const uint8_t cyr_d08e[8] PROGMEM;  // Ў
+extern const uint8_t cyr_d193[8] PROGMEM;  // ѓ
+extern const uint8_t cyr_d194[8] PROGMEM;  // є
+extern const uint8_t cyr_d197[8] PROGMEM;  // ї
+extern const uint8_t cyr_d19c[8] PROGMEM;  // ќ
+extern const uint8_t cyr_d19d[8] PROGMEM;  // ѝ
+extern const uint8_t cyr_d19e[8] PROGMEM;  // ў
+extern const uint8_t cyr_d290[8] PROGMEM;  // Ґ
+extern const uint8_t cyr_d291[8] PROGMEM;  // ґ
+extern const uint8_t uni_00ab[8] PROGMEM;  // «
+extern const uint8_t uni_00bb[8] PROGMEM;  // »
+extern const uint8_t uni_00b0[8] PROGMEM;  // °
+extern const uint8_t uni_2013[8] PROGMEM;  // –
+extern const uint8_t uni_2026[8] PROGMEM;  // …

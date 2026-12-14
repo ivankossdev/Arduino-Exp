@@ -125,7 +125,47 @@ for char in russian:
         missing_cyrillic.append(char)
 check(not missing_cyrillic, f"missing Russian glyphs: {''.join(missing_cyrillic)}")
 
-for mapping_name, mapping in (("ASCII", ascii_map), ("Cyrillic", cyrillic_map)):
+extended_cyrillic = "ЄєІіЇїҐґЎўЈјЅѕЃѓЌќЍѝ"
+missing_extended = []
+for char in extended_cyrillic:
+    encoded = char.encode("utf-8")
+    raw = (encoded[0] << 8) | encoded[1]
+    if raw not in cyrillic_map:
+        missing_extended.append(char)
+check(
+    not missing_extended,
+    f"missing extended Cyrillic glyphs: {''.join(missing_extended)}",
+)
+
+extended_body = function_body(
+    display_cpp, "const uint8_t *Display::getExtendedGlyph(unsigned int codepoint) const {"
+)
+check(bool(extended_body), "getExtendedGlyph not found in display.cpp")
+check(
+    re.search(r"default\s*:\s*return\s+s_0x3f;", extended_body) is not None,
+    "getExtendedGlyph has no '?' fallback",
+)
+
+extended_map = {}
+for raw, glyph in re.findall(
+    r"case\s+(0x[0-9a-fA-F]+)\s*:\s*return\s+(\w+);", extended_body
+):
+    extended_map[int(raw, 16)] = glyph
+
+required_unicode = {
+    0x00A0, 0x00AB, 0x00BB, 0x00B0,
+    0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026,
+}
+check(
+    required_unicode <= set(extended_map),
+    f"missing extended Unicode mappings: {sorted(required_unicode - set(extended_map))}",
+)
+
+for mapping_name, mapping in (
+    ("ASCII", ascii_map),
+    ("Cyrillic", cyrillic_map),
+    ("Extended", extended_map),
+):
     for char, glyph in mapping.items():
         check(glyph in glyphs, f"{mapping_name} mapping {char!r} uses unknown glyph {glyph}")
 
