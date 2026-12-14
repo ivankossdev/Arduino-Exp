@@ -1,12 +1,10 @@
 #include "MATR.h"
 
-MATR::MATR(uint8_t _intensity, byte dataPin, byte clockPin) {
-  this->dataPin = dataPin;
-  this->clockPin = clockPin;
+MATR::MATR(uint8_t _intensity, byte dataPin, byte clockPin)
+  : intensity(_intensity > 7 ? 7 : _intensity), dataPin(dataPin), clockPin(clockPin) {
+}
 
-  if (_intensity > 7) intensity = 7;
-  else intensity = _intensity;
-
+void MATR::begin() {
   pinMode(dataPin, OUTPUT);
   pinMode(clockPin, OUTPUT);
 
@@ -14,13 +12,11 @@ MATR::MATR(uint8_t _intensity, byte dataPin, byte clockPin) {
   digitalWrite(clockPin, HIGH);
 }
 
-
 void MATR::sendCommand(byte cmd) {
   digitalWrite(dataPin, LOW);
   send(cmd);
   digitalWrite(dataPin, HIGH);
 }
-
 
 void MATR::sendData(byte address, byte data) {
   sendCommand(0x44);
@@ -29,7 +25,6 @@ void MATR::sendData(byte address, byte data) {
   send(data);
   digitalWrite(dataPin, HIGH);
 }
-
 
 void MATR::send(byte data) {
   for (int i = 0; i < 8; i++) {
@@ -50,7 +45,6 @@ void MATR::showDisplay() {
   }
   sendCommand(0x88 | (intensity));
 }
-
 
 void MATR::clearDisplay() {
   for (uint8_t i = 0; i < 8; i++) {

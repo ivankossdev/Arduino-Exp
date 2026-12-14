@@ -25,6 +25,9 @@ public:
     bool configure(const String& server, int port,
                    const String& user, const String& password,
                    const String& cmdTopic, const String& stateTopic);
+    bool configure(const String& server, int port,
+                   const String& user, const String& password,
+                   const String& deviceKey);
     bool saveCredentials();
     bool loadCredentials();
     MqttCredentials& getCredentials() { return _credentials; }
@@ -34,6 +37,15 @@ public:
 
     // --- Публикация ---
     bool publishState(const String& message, bool retained = true);
+    bool publishStatus(const String& json, bool retained = true);
+    bool publishHeartbeat(const String& json);
+
+    // --- Топики и режим ---
+    String getCmdTopic() const { return _cmdTopic; }
+    String getStateTopic() const { return _stateTopic; }
+    String getOnlineTopic() const { return _onlineTopic; }
+    String getHeartbeatTopic() const { return _heartbeatTopic; }
+    bool isDeviceMode() const;
 
     // --- Статус ---
     bool isConnected();
@@ -56,6 +68,11 @@ private:
     MqttManager _manager;
     MqttCredentials _credentials;
     MqttMessageCallback _messageCallback;
+
+    String _cmdTopic;
+    String _stateTopic;
+    String _onlineTopic;
+    String _heartbeatTopic;
 
     // === ИЗМЕНЕНИЕ: храним внешний колбэк (пере)подключения ===
     MqttConnectedCallback _connectedCallback;

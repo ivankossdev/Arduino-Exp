@@ -17,15 +17,28 @@ bool MqttService::begin() {
     int port = _credentials.getPort();
     String user = _credentials.getUser();
     String password = _credentials.getPassword();
-    String cmdTopic = _credentials.getCmdTopic();
-    String stateTopic = _credentials.getStateTopic();
+    String deviceKey = _credentials.getDeviceKey();
 
     if (server.length() == 0) {
         Serial.println("⚠️ Сервер MQTT не задан.");
         return false;
     }
 
-    bool result = _manager.begin(server, port, user, password, cmdTopic, stateTopic);
+    if (deviceKey.length() > 0) {
+        _cmdTopic       = "devices/" + deviceKey + "/command";
+        _stateTopic     = "devices/" + deviceKey + "/status";
+        _onlineTopic    = "devices/" + deviceKey + "/online";
+        _heartbeatTopic = "devices/" + deviceKey + "/heartbeat";
+    } else {
+        // Legacy-режим: старые home/lamp/* и произвольный client ID.
+        _cmdTopic       = _credentials.getCmdTopic();
+        _stateTopic     = _credentials.getStateTopic();
+        _onlineTopic    = "";
+        _heartbeatTopic = "";
+    }
+
+    bool result = _manager.begin(server, port, user, password, deviceKey,
+                                 _cmdTopic, _stateTopic, _onlineTopic);
     if (result) {
         // Устанавливаем колбэк для входящих сообщений
         MqttManager::setCallback([this](const String& topic, const String& payload) {
@@ -72,6 +85,26 @@ bool MqttService::configure(const String& server, int port,
     _credentials.setPassword(password);
     _credentials.setCmdTopic(cmdTopic);
     _credentials.setStateTopic(stateTopic);
+    // Явно выключаем новый режим при сохранении legacy-настроек.
+    _credentials.setDeviceKey("");
+    return saveCredentials();
+}
+
+bool MqttService::configure(const String& server, int port,
+                            const String& user, const String& password,
+                            const String& deviceKey) {
+    _credentials.setServer(server);
+    _credentials.setPort(port);
+    _credentials.setUser(user);
+    _credentials.setPassword(password);
+
+    if (deviceKey.length() > 0) {
+        // Сохраняем вычисленные топики, чтобы веб-интерфейс показывал их.
+        _credentials.setCmdTopic("devices/" + deviceKey + "/command");
+        _credentials.setStateTopic("devices/" + deviceKey + "/status");
+    }
+
+    _credentials.setDeviceKey(deviceKey);
     return saveCredentials();
 }
 
@@ -91,6 +124,18 @@ void MqttService::update() {
 // --- Публикация ---
 bool MqttService::publishState(const String& message, bool retained) {
     return _manager.publishState(message, retained);
+}
+
+bool MqttService::publishStatus(const String& json, bool retained) {
+    return _manager.publishRaw(_stateTopic, json, retained);
+}
+
+bool MqttService::publishHeartbeat(const String& json) {
+    return _manager.publishRaw(_heartbeatTopic, json, false);
+}
+
+bool MqttService::isDeviceMode() const {
+    return _credentials.getDeviceKey().length() > 0;
 }
 
 // --- Статус ---
@@ -113,12 +158,11 @@ void MqttService::setOnConnected(MqttConnectedCallback callback) {
 // Возвращает false, если топик пуст или клиент не подключён — в этих случаях
 // читать retained бессмысленно.
 bool MqttService::subscribeState() {
-    String stateTopic = _credentials.getStateTopic();
-    if (stateTopic.length() == 0) {
+    if (_stateTopic.length() == 0) {
         Serial.println("⚠️ MQTT: state-топик не задан, пропускаем подписку на retained.");
         return false;
     }
-    return _manager.subscribe(stateTopic);
+    return _manager.subscribe(_stateTopic);
 }
 // === КОНЕЦ ИЗМЕНЕНИЯ ===
 

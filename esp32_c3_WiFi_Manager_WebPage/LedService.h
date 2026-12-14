@@ -28,6 +28,7 @@ public:
     // --- Локальные команды (веб-интерфейс, кнопка и т.п.) ---
     // set() сам публикует новое состояние в MQTT, если брокер подключён.
     void set(bool on);
+    void set(bool on, const String& reason, const String& commandId);
     bool isOn() const;
 
     // --- Обработка входящих MQTT-сообщений ---
@@ -54,7 +55,14 @@ private:
     unsigned long _connectedAt = 0;
     const unsigned long _retainedTimeout = 1500;
 
-    // Применяет retained-значение к светодиоду без публикации (чтобы не было цикла).
+    // Новый протокол: последний commandId и время heartbeat.
+    String _lastCommandId;
+    unsigned long _lastHeartbeat = 0;
+
+    // Публикация JSON-статуса в devices/{key}/status.
+    void publishStatus(const String& reason, const String& commandId);
+
+    // Применяет retained-значение к светодиоду без публикации (только legacy).
     void applyRetainedState(const String& payload);
 };
 

@@ -1,163 +1,158 @@
-#ifndef __FONT_H
-#define __FONT_H
-/* Digital */
-extern const uint8_t s_0[8] = {0x0e, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0e, 0x00};
-extern const uint8_t s_1[8] = {0x02, 0x06, 0x02, 0x02, 0x02, 0x02, 0x07, 0x00};
-extern const uint8_t s_2[8] = {0x0e, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1f, 0x00};
-extern const uint8_t s_3[8] = {0x1f, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0e, 0x00};
-extern const uint8_t s_4[8] = {0x02, 0x06, 0x0a, 0x12, 0x1f, 0x02, 0x02, 0x00};
-extern const uint8_t s_5[8] = {0x1f, 0x10, 0x1e, 0x01, 0x01, 0x11, 0x0e, 0x00};
-extern const uint8_t s_6[8] = {0x06, 0x08, 0x10, 0x1e, 0x11, 0x11, 0x0e, 0x00};
-extern const uint8_t s_7[8] = {0x1f, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08, 0x00};
-extern const uint8_t s_8[8] = {0x0e, 0x11, 0x11, 0x0e, 0x11, 0x11, 0x0e, 0x00};
-extern const uint8_t s_9[8] = {0x0e, 0x11, 0x11, 0x0f, 0x01, 0x02, 0x0c, 0x00};
-/* spec char */
-/* spec char */
-extern const uint8_t s_0x20[8] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};                                                 // space ' ' 
-extern const uint8_t s_0x21[8] = {0b00000001, 0b00000001, 0b00000001, 0b00000001, 0b00000001, 0b00000000, 0b00000001, 0b00000000}; // !
-extern const uint8_t s_0x22[8] = {0b00000101, 0b00000101, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000}; // "
-extern const uint8_t s_0x23[8] = {0b00001010, 0b00001010, 0b00011111, 0b00001010, 0b00011111, 0b00001010, 0b00001010, 0b00000000}; // #
-extern const uint8_t s_0x24[8] = {0b00000100, 0b00001111, 0b00010100, 0b00001110, 0b00000101, 0b00011110, 0b00000100, 0b00000000}; // $
-extern const uint8_t s_0x25[8] = {0b00011000, 0b00011001, 0b00000010, 0b00000100, 0b00001000, 0b00010011, 0b00000011, 0b00000000}; // %
-extern const uint8_t s_0x26[8] = {0b00001100, 0b00010010, 0b00010100, 0b00001000, 0b00010101, 0b00010010, 0b00001101, 0b00000000}; // &
-extern const uint8_t s_0x27[8] = {0b00000011, 0b00000001, 0b00000010, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000}; // '
-extern const uint8_t s_0x28[8] = {0b00000001, 0b00000010, 0b00000100, 0b00000100, 0b00000100, 0b00000010, 0b00000001, 0b00000000}; // (
-extern const uint8_t s_0x29[8] = {0b00000100, 0b00000010, 0b00000001, 0b00000001, 0b00000001, 0b00000010, 0b00000100, 0b00000000}; // )
-extern const uint8_t s_0x2a[8] = {0b00000000, 0b00000100, 0b00010101, 0b00001110, 0b00010101, 0b00000100, 0b00000000, 0b00000000}; // * 
-extern const uint8_t s_0x2b[8] = {0b00000000, 0b00000100, 0b00000100, 0b00011111, 0b00000100, 0b00000100, 0b00000000, 0b00000000}; // +
-extern const uint8_t s_0x2c[8] = {0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000011, 0b00000001, 0b00000010}; // , 
-extern const uint8_t s_0x2d[8] = {0x00, 0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x00};                                                 // -
-extern const uint8_t s_0x2e[8] = {0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000011, 0b00000011, 0b00000000}; // .
-extern const uint8_t s_0x2f[8] = {0b00000000, 0b00000001, 0b00000010, 0b00000100, 0b00001000, 0b00010000, 0b00000000, 0b00000000}; // /
-extern const uint8_t s_0x3a[8] = {0x00, 0x0c, 0x0c, 0x00, 0x0c, 0x0c, 0x00, 0x00};                                                 // :
-extern const uint8_t s_0x3b[8] = {0b00000000, 0b00000000, 0b00000011, 0b00000011, 0b00000000, 0b00000011, 0b00000001, 0b00000010}; // ;
-extern const uint8_t s_0x3c[8] = {0b00000001, 0b00000010, 0b00000100, 0b00001000, 0b00000100, 0b00000010, 0b00000001, 0b00000000}; // <
-extern const uint8_t s_0x3d[8] = {0b00000000, 0b00000000, 0b00011111, 0b00000000, 0b00011111, 0b00000000, 0b00000000, 0b00000000}; // =
-extern const uint8_t s_0x3e[8] = {0b00010000, 0b00001000, 0b00000100, 0b00000010, 0b00000100, 0b00001000, 0b00010000, 0b00000000}; // >
-extern const uint8_t s_0x3f[8] = {0b00001110, 0b00010001, 0b00000001, 0b00000010, 0b00000100, 0b00000000, 0b00000100, 0b00000000}; // ?
-extern const uint8_t s_0x40[8] = {0b00001110, 0b00010001, 0b00010111, 0b00010101, 0b00010111, 0b00010000, 0b00001110, 0b00000000}; // @
-extern const uint8_t s_0x5c[8] = {0b00000000, 0b00010000, 0b00001000, 0b00000100, 0b00000010, 0b00000001, 0b00000000, 0b00000000}; // '\'
-extern const uint8_t s_0x5e[8] = {0b00000100, 0b00001010, 0b00010001, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000}; // ^
-extern const uint8_t s_0x7c[8] = {0b00000001, 0b00000001, 0b00000001, 0b00000001, 0b00000001, 0b00000001, 0b00000001, 0b00000000}; // |
-/* Small char */
-extern const uint8_t s_a[8] = {0b00000000, 0b00000000, 0b00001110, 0b00000001, 0b00001111, 0b00010001, 0b00001111, 0b00000000};
-extern const uint8_t s_b[8] = {0b00010000, 0b00010000, 0b00010000, 0b00010110, 0b00011001, 0b00010001, 0b00011110, 0b00000000};
-extern const uint8_t s_c[8] = {0b00000000, 0b00000000, 0b00001110, 0b00010000, 0b00010000, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t s_d[8] = {0b00000001, 0b00000001, 0b00000001, 0b00001101, 0b00010011, 0b00010001, 0b00001111, 0b00000000};
-extern const uint8_t s_e[8] = {0b00000000, 0b00000000, 0b00001110, 0b00010001, 0b00011111, 0b00010000, 0b00001110, 0b00000000};
-extern const uint8_t s_f[8] = {0b00000110, 0b00001001, 0b00001000, 0b00011100, 0b00001000, 0b00001000, 0b00001000, 0b00000000};
-extern const uint8_t s_g[8] = {0b00000000, 0b00000000, 0b00001111, 0b00010001, 0b00001111, 0b00000001, 0b00001110, 0b00000000};
-extern const uint8_t s_h[8] = {0b00010000, 0b00010000, 0b00010110, 0b00011001, 0b00010001, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t s_i[8] = {0b00000010, 0b00000000, 0b00000110, 0b00000010, 0b00000010, 0b00000010, 0b00000111, 0b00000000};
-extern const uint8_t s_j[8] = {0b00000001, 0b00000000, 0b00000011, 0b00000001, 0b00000001, 0b00001001, 0b00000110, 0b00000000};
-extern const uint8_t s_k[8] = {0b00001000, 0b00001000, 0b00001001, 0b00001010, 0b00001100, 0b00001010, 0b00001001, 0b00000000};
-extern const uint8_t s_l[8] = {0b00000110, 0b00000010, 0b00000010, 0b00000010, 0b00000010, 0b00000010, 0b00000111, 0b00000000};
-extern const uint8_t s_m[8] = {0b00000000, 0b00000000, 0b00011010, 0b00010101, 0b00010101, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t s_n[8] = {0b00000000, 0b00000000, 0b00010110, 0b00011001, 0b00010001, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t s_o[8] = {0b00000000, 0b00000000, 0b00001110, 0b00010001, 0b00010001, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t s_p[8] = {0b00000000, 0b00000000, 0b00011110, 0b00010001, 0b00011110, 0b00010000, 0b00010000, 0b00000000};
-extern const uint8_t s_r[8] = {0b00000000, 0b00000000, 0b00010110, 0b00011001, 0b00010000, 0b00010000, 0b00010000, 0b00000000};
-extern const uint8_t s_s[8] = {0b00000000, 0b00000000, 0b00001110, 0b00010000, 0b00001110, 0b00000001, 0b00011110, 0b00000000};
-extern const uint8_t s_t[8] = {0b00001000, 0b00001000, 0b00011100, 0b00001000, 0b00001000, 0b00001001, 0b00000110, 0b00000000};
-extern const uint8_t s_u[8] = {0b00000000, 0b00000000, 0b00010001, 0b00010001, 0b00010001, 0b00010011, 0b00001101, 0b00000000};
-extern const uint8_t s_v[8] = {0b00000000, 0b00000000, 0b00010001, 0b00010001, 0b00010001, 0b00001010, 0b00000100, 0b00000000};
-extern const uint8_t s_w[8] = {0b00000000, 0b00000000, 0b00010001, 0b00010001, 0b00010101, 0b00010101, 0b00001010, 0b00000000};
-extern const uint8_t s_q[8] = {0b00000000, 0b00000000, 0b00001101, 0b00010011, 0b00010001, 0b00001111, 0b00000001, 0b00000001};
-extern const uint8_t s_x[8] = {0b00000000, 0b00000000, 0b00010001, 0b00001010, 0b00000100, 0b00001010, 0b00010001, 0b00000000};
-extern const uint8_t s_y[8] = {0b00000000, 0b00000000, 0b00010001, 0b00010001, 0b00001111, 0b00000001, 0b00001110, 0b00000000};
-extern const uint8_t s_z[8] = {0b00000000, 0b00000000, 0b00011111, 0b00000010, 0b00000100, 0b00001000, 0b00011111, 0b00000000};
-/* Big char */
-extern const uint8_t s_A[8] = {0b00001110, 0b00010001, 0b00010001, 0b00010001, 0b00011111, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t s_B[8] = {0b00011110, 0b00010001, 0b00010001, 0b00011110, 0b00010001, 0b00010001, 0b00011110, 0b00000000};
-extern const uint8_t s_C[8] = {0b00001110, 0b00010001, 0b00010000, 0b00010000, 0b00010000, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t s_D[8] = {0b00011110, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00011110, 0b00000000};
-extern const uint8_t s_E[8] = {0b00011111, 0b00010000, 0b00010000, 0b00011110, 0b00010000, 0b00010000, 0b00011111, 0b00000000};
-extern const uint8_t s_F[8] = {0b00011111, 0b00010000, 0b00010000, 0b00011110, 0b00010000, 0b00010000, 0b00010000, 0b00000000};
-extern const uint8_t s_G[8] = {0b00001110, 0b00010001, 0b00010000, 0b00010000, 0b00010011, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t s_H[8] = {0b00010001, 0b00010001, 0b00010001, 0b00011111, 0b00010001, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t s_I[8] = {0b00011111, 0b00000100, 0b00000100, 0b00000100, 0b00000100, 0b00000100, 0b00011111, 0b00000000};
-extern const uint8_t s_J[8] = {0b00001111, 0b00000001, 0b00000001, 0b00000001, 0b00000001, 0b00001001, 0b00000110, 0b00000000};
-extern const uint8_t s_K[8] = {0b00010001, 0b00010010, 0b00010100, 0b00011000, 0b00010100, 0b00010010, 0b00010001, 0b00000000};
-extern const uint8_t s_L[8] = {0b00010000, 0b00010000, 0b00010000, 0b00010000, 0b00010000, 0b00010000, 0b00011111, 0b00000000};
-extern const uint8_t s_M[8] = {0b00010001, 0b00011011, 0b00010101, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t s_N[8] = {0b00010001, 0b00010001, 0b00011001, 0b00010101, 0b00010011, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t s_O[8] = {0b00001110, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t s_P[8] = {0b00011110, 0b00010001, 0b00010001, 0b00011110, 0b00010000, 0b00010000, 0b00010000, 0b00000000};
-extern const uint8_t s_R[8] = {0b00011110, 0b00010001, 0b00010001, 0b00011110, 0b00010100, 0b00010010, 0b00010001, 0b00000000};
-extern const uint8_t s_S[8] = {0b00001110, 0b00010001, 0b00010000, 0b00001110, 0b00000001, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t s_T[8] = {0b00011111, 0b00000100, 0b00000100, 0b00000100, 0b00000100, 0b00000100, 0b00000100, 0b00000000};
-extern const uint8_t s_U[8] = {0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t s_V[8] = {0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00001010, 0b00000100, 0b00000000};
-extern const uint8_t s_W[8] = {0b00010001, 0b00010001, 0b00010001, 0b00010101, 0b00010101, 0b00010101, 0b00001010, 0b00000000};
-extern const uint8_t s_Q[8] = {0b00001110, 0b00010001, 0b00010001, 0b00010001, 0b00010101, 0b00010010, 0b00001101, 0b00000000};
-extern const uint8_t s_X[8] = {0b00010001, 0b00010001, 0b00001010, 0b00000100, 0b00001010, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t s_Y[8] = {0b00010001, 0b00010001, 0b00010001, 0b00001010, 0b00000100, 0b00000100, 0b00000100, 0b00000000};
-extern const uint8_t s_Z[8] = {0b00011111, 0b00000001, 0b00000010, 0b00000100, 0b00001000, 0b00010000, 0b00011111, 0b00000000};
-/* Cyrillic Big char */
-extern const uint8_t cyr_d090[8] = {0b00000111, 0b00001001, 0b00010001, 0b00010001, 0b00011111, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d091[8] = {0b00011111, 0b00010000, 0b00011110, 0b00010001, 0b00010001, 0b00010001, 0b00011110, 0b00000000};
-extern const uint8_t cyr_d092[8] = {0b00011110, 0b00010001, 0b00010001, 0b00011110, 0b00010001, 0b00010001, 0b00011110, 0b00000000};
-extern const uint8_t cyr_d093[8] = {0b00011111, 0b00010001, 0b00010000, 0b00010000, 0b00010000, 0b00010000, 0b00010000, 0b00000000};
-extern const uint8_t cyr_d094[8] = {0b00000110, 0b00001010, 0b00001010, 0b00001010, 0b00001010, 0b00011111, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d095[8] = {0b00011111, 0b00010000, 0b00010000, 0b00011110, 0b00010000, 0b00010000, 0b00011111, 0b00000000};
-extern const uint8_t cyr_d096[8] = {0b00010101, 0b00010101, 0b00010101, 0b00001110, 0b00010101, 0b00010101, 0b00010101, 0b00000000};
-extern const uint8_t cyr_d097[8] = {0b00011110, 0b00000001, 0b00000001, 0b00001110, 0b00000001, 0b00000001, 0b00011110, 0b00000000};
-extern const uint8_t cyr_d098[8] = {0b00010001, 0b00010001, 0b00010001, 0b00010011, 0b00010101, 0b00011001, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d099[8] = {0b00000100, 0b00010101, 0b00010001, 0b00010011, 0b00010101, 0b00011001, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d09a[8] = {0b00010001, 0b00010010, 0b00010100, 0b00011000, 0b00010100, 0b00010010, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d09b[8] = {0b00000011, 0b00000101, 0b00001001, 0b00001001, 0b00001001, 0b00001001, 0b00010001, 0b00000000}; 
-extern const uint8_t cyr_d09c[8] = {0b00010001, 0b00011011, 0b00011111, 0b00010101, 0b00010001, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d09d[8] = {0b00010001, 0b00010001, 0b00010001, 0b00011111, 0b00010001, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d09e[8] = {0b00001110, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d09f[8] = {0b00011111, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d0a0[8] = {0b00011110, 0b00010001, 0b00010001, 0b00010001, 0b00011110, 0b00010000, 0b00010000, 0b00000000};
-extern const uint8_t cyr_d0a1[8] = {0b00001110, 0b00010001, 0b00010000, 0b00010000, 0b00010000, 0b00010001, 0b00001110, 0b00000000}; 
-extern const uint8_t cyr_d0a2[8] = {0b00011111, 0b00000100, 0b00000100, 0b00000100, 0b00000100, 0b00000100, 0b00000100, 0b00000000};
-extern const uint8_t cyr_d0a3[8] = {0b00010001, 0b00010001, 0b00010001, 0b00001111, 0b00000001, 0b00000001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d0a4[8] = {0b00000100, 0b00001110, 0b00010101, 0b00010101, 0b00001110, 0b00000100, 0b00000100, 0b00000000};
-extern const uint8_t cyr_d0a5[8] = {0b00010001, 0b00010001, 0b00001010, 0b00000100, 0b00001010, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d0a6[8] = {0b00010010, 0b00010010, 0b00010010, 0b00010010, 0b00010010, 0b00010010, 0b00011111, 0b00000001};
-extern const uint8_t cyr_d0a7[8] = {0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00001111, 0b00000001, 0b00000001, 0b00000000};
-extern const uint8_t cyr_d0a8[8] = {0b00010101, 0b00010101, 0b00010101, 0b00010101, 0b00010101, 0b00010101, 0b00011111, 0b00000000};
-extern const uint8_t cyr_d0a9[8] = {0b00010101, 0b00010101, 0b00010101, 0b00010101, 0b00010101, 0b00011111, 0b00000001, 0b00000000};
-extern const uint8_t cyr_d0aa[8] = {0b00011000, 0b00001000, 0b00001000, 0b00001110, 0b00001001, 0b00001001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d0ab[8] = {0b00010001, 0b00010001, 0b00010001, 0b00011001, 0b00010101, 0b00010101, 0b00011001, 0b00000000};
-extern const uint8_t cyr_d0ac[8] = {0b00001000, 0b00001000, 0b00001000, 0b00001110, 0b00001001, 0b00001001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d0ad[8] = {0b00001110, 0b00010001, 0b00000001, 0b00000111, 0b00000001, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d0ae[8] = {0b00010010, 0b00010101, 0b00010101, 0b00011101, 0b00010101, 0b00010101, 0b00010010, 0b00000000};
-extern const uint8_t cyr_d0af[8] = {0b00001111, 0b00010001, 0b00010001, 0b00001111, 0b00000101, 0b00001001, 0b00010001, 0b00000000};
-/* Cyrillic small char */
-extern const uint8_t cyr_d0b0[8] = {0b00000000, 0b00000000, 0b00001110, 0b00000001, 0b00001111, 0b00010001, 0b00001111, 0b00000000};
-extern const uint8_t cyr_d0b1[8] = {0b00000010, 0b00001100, 0b00010000, 0b00011110, 0b00010001, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d0b2[8] = {0b00001100, 0b00010010, 0b00010100, 0b00011110, 0b00010001, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d0b3[8] = {0b00000000, 0b00000000, 0b00001111, 0b00001001, 0b00001000, 0b00001000, 0b00001000, 0b00000000};
-extern const uint8_t cyr_d0b4[8] = {0b00000000, 0b00000000, 0b00000110, 0b00001010, 0b00001010, 0b00001010, 0b00011111, 0b00010001};
-extern const uint8_t cyr_d0b5[8] = {0b00000000, 0b00000000, 0b00001110, 0b00010001, 0b00011111, 0b00010000, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d0b6[8] = {0b00000000, 0b00000000, 0b00010101, 0b00010101, 0b00001110, 0b00010101, 0b00010101, 0b00000000};
-extern const uint8_t cyr_d0b7[8] = {0b00000000, 0b00000000, 0b00001110, 0b00000001, 0b00000110, 0b00000001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d0b8[8] = {0b00000000, 0b00000000, 0b00010001, 0b00010011, 0b00010101, 0b00011001, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d0b9[8] = {0b00000000, 0b00001010, 0b00000100, 0b00010001, 0b00010011, 0b00010101, 0b00011001, 0b00000000};
-extern const uint8_t cyr_d0ba[8] = {0b00000000, 0b00000000, 0b00001001, 0b00001010, 0b00001100, 0b00001010, 0b00001001, 0b00000000};
-extern const uint8_t cyr_d0bb[8] = {0b00000000, 0b00000000, 0b00000011, 0b00000101, 0b00001001, 0b00001001, 0b00001001, 0b00000000};
-extern const uint8_t cyr_d0bc[8] = {0b00000000, 0b00000000, 0b00010001, 0b00011011, 0b00010101, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d0bd[8] = {0b00000000, 0b00000000, 0b00010001, 0b00010001, 0b00011111, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d0be[8] = {0b00000000, 0b00000000, 0b00001110, 0b00010001, 0b00010001, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d0bf[8] = {0b00000000, 0b00000000, 0b00011111, 0b00010001, 0b00010001, 0b00010001, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d180[8] = {0b00000000, 0b00000000, 0b00011110, 0b00010001, 0b00010001, 0b00011110, 0b00010000, 0b00010000};
-extern const uint8_t cyr_d181[8] = {0b00000000, 0b00000000, 0b00001111, 0b00010000, 0b00010000, 0b00010000, 0b00001111, 0b00000000};
-extern const uint8_t cyr_d182[8] = {0b00000000, 0b00000000, 0b00011111, 0b00000100, 0b00000100, 0b00000100, 0b00000100, 0b00000000};
-extern const uint8_t cyr_d183[8] = {0b00000000, 0b00000000, 0b00010001, 0b00010001, 0b00010001, 0b00001111, 0b00000001, 0b00001110};
-extern const uint8_t cyr_d184[8] = {0b00000000, 0b00000000, 0b00000100, 0b00001110, 0b00010101, 0b00010101, 0b00001110, 0b00000100};
-extern const uint8_t cyr_d185[8] = {0b00000000, 0b00000000, 0b00010001, 0b00001010, 0b00000100, 0b00001010, 0b00010001, 0b00000000};
-extern const uint8_t cyr_d186[8] = {0b00000000, 0b00000000, 0b00010010, 0b00010010, 0b00010010, 0b00010010, 0b00011111, 0b00000001};
-extern const uint8_t cyr_d187[8] = {0b00000000, 0b00000000, 0b00001001, 0b00001001, 0b00000111, 0b00000001, 0b00000001, 0b00000000};
-extern const uint8_t cyr_d188[8] = {0b00000000, 0b00000000, 0b00010101, 0b00010101, 0b00010101, 0b00010101, 0b00011111, 0b00000000};
-extern const uint8_t cyr_d189[8] = {0b00000000, 0b00000000, 0b00010101, 0b00010101, 0b00010101, 0b00010101, 0b00011111, 0b00000001};
-extern const uint8_t cyr_d18a[8] = {0b00000000, 0b00000000, 0b00011000, 0b00001000, 0b00001110, 0b00001001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d18b[8] = {0b00000000, 0b00000000, 0b00010001, 0b00010001, 0b00011001, 0b00010101, 0b00011001, 0b00000000};
-extern const uint8_t cyr_d18c[8] = {0b00000000, 0b00000000, 0b00001000, 0b00001000, 0b00001110, 0b00001001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d18d[8] = {0b00000000, 0b00000000, 0b00001110, 0b00010001, 0b00000111, 0b00010001, 0b00001110, 0b00000000};
-extern const uint8_t cyr_d18e[8] = {0b00000000, 0b00000000, 0b00010010, 0b00010101, 0b00011101, 0b00010101, 0b00010010, 0b00000000};
-extern const uint8_t cyr_d18f[8] = {0b00000000, 0b00000000, 0b00001111, 0b00010001, 0b00001111, 0b00000101, 0b00001001, 0b00000000};
+#pragma once
 
-#endif
+#include <Arduino.h>
+
+// Шрифт 8x8: ASCII, кириллица и спецсимволы. Данные хранятся во flash.
+
+extern const uint8_t s_0[8] PROGMEM;
+extern const uint8_t s_1[8] PROGMEM;
+extern const uint8_t s_2[8] PROGMEM;
+extern const uint8_t s_3[8] PROGMEM;
+extern const uint8_t s_4[8] PROGMEM;
+extern const uint8_t s_5[8] PROGMEM;
+extern const uint8_t s_6[8] PROGMEM;
+extern const uint8_t s_7[8] PROGMEM;
+extern const uint8_t s_8[8] PROGMEM;
+extern const uint8_t s_9[8] PROGMEM;
+extern const uint8_t s_0x20[8] PROGMEM;  // space ' '
+extern const uint8_t s_0x21[8] PROGMEM;  // !
+extern const uint8_t s_0x22[8] PROGMEM;  // "
+extern const uint8_t s_0x23[8] PROGMEM;  // #
+extern const uint8_t s_0x24[8] PROGMEM;  // $
+extern const uint8_t s_0x25[8] PROGMEM;  // %
+extern const uint8_t s_0x26[8] PROGMEM;  // &
+extern const uint8_t s_0x27[8] PROGMEM;  // '
+extern const uint8_t s_0x28[8] PROGMEM;  // (
+extern const uint8_t s_0x29[8] PROGMEM;  // )
+extern const uint8_t s_0x2a[8] PROGMEM;  // *
+extern const uint8_t s_0x2b[8] PROGMEM;  // +
+extern const uint8_t s_0x2c[8] PROGMEM;  // ,
+extern const uint8_t s_0x2d[8] PROGMEM;  // -
+extern const uint8_t s_0x2e[8] PROGMEM;  // .
+extern const uint8_t s_0x2f[8] PROGMEM;  // /
+extern const uint8_t s_0x3a[8] PROGMEM;  // :
+extern const uint8_t s_0x3b[8] PROGMEM;  // ;
+extern const uint8_t s_0x3c[8] PROGMEM;  // <
+extern const uint8_t s_0x3d[8] PROGMEM;  // =
+extern const uint8_t s_0x3e[8] PROGMEM;  // >
+extern const uint8_t s_0x3f[8] PROGMEM;  // ?
+extern const uint8_t s_0x40[8] PROGMEM;  // @
+extern const uint8_t s_0x5c[8] PROGMEM;  // '\'
+extern const uint8_t s_0x5e[8] PROGMEM;  // ^
+extern const uint8_t s_0x7c[8] PROGMEM;  // |
+extern const uint8_t s_a[8] PROGMEM;
+extern const uint8_t s_b[8] PROGMEM;
+extern const uint8_t s_c[8] PROGMEM;
+extern const uint8_t s_d[8] PROGMEM;
+extern const uint8_t s_e[8] PROGMEM;
+extern const uint8_t s_f[8] PROGMEM;
+extern const uint8_t s_g[8] PROGMEM;
+extern const uint8_t s_h[8] PROGMEM;
+extern const uint8_t s_i[8] PROGMEM;
+extern const uint8_t s_j[8] PROGMEM;
+extern const uint8_t s_k[8] PROGMEM;
+extern const uint8_t s_l[8] PROGMEM;
+extern const uint8_t s_m[8] PROGMEM;
+extern const uint8_t s_n[8] PROGMEM;
+extern const uint8_t s_o[8] PROGMEM;
+extern const uint8_t s_p[8] PROGMEM;
+extern const uint8_t s_r[8] PROGMEM;
+extern const uint8_t s_s[8] PROGMEM;
+extern const uint8_t s_t[8] PROGMEM;
+extern const uint8_t s_u[8] PROGMEM;
+extern const uint8_t s_v[8] PROGMEM;
+extern const uint8_t s_w[8] PROGMEM;
+extern const uint8_t s_q[8] PROGMEM;
+extern const uint8_t s_x[8] PROGMEM;
+extern const uint8_t s_y[8] PROGMEM;
+extern const uint8_t s_z[8] PROGMEM;
+extern const uint8_t s_A[8] PROGMEM;
+extern const uint8_t s_B[8] PROGMEM;
+extern const uint8_t s_C[8] PROGMEM;
+extern const uint8_t s_D[8] PROGMEM;
+extern const uint8_t s_E[8] PROGMEM;
+extern const uint8_t s_F[8] PROGMEM;
+extern const uint8_t s_G[8] PROGMEM;
+extern const uint8_t s_H[8] PROGMEM;
+extern const uint8_t s_I[8] PROGMEM;
+extern const uint8_t s_J[8] PROGMEM;
+extern const uint8_t s_K[8] PROGMEM;
+extern const uint8_t s_L[8] PROGMEM;
+extern const uint8_t s_M[8] PROGMEM;
+extern const uint8_t s_N[8] PROGMEM;
+extern const uint8_t s_O[8] PROGMEM;
+extern const uint8_t s_P[8] PROGMEM;
+extern const uint8_t s_R[8] PROGMEM;
+extern const uint8_t s_S[8] PROGMEM;
+extern const uint8_t s_T[8] PROGMEM;
+extern const uint8_t s_U[8] PROGMEM;
+extern const uint8_t s_V[8] PROGMEM;
+extern const uint8_t s_W[8] PROGMEM;
+extern const uint8_t s_Q[8] PROGMEM;
+extern const uint8_t s_X[8] PROGMEM;
+extern const uint8_t s_Y[8] PROGMEM;
+extern const uint8_t s_Z[8] PROGMEM;
+extern const uint8_t cyr_d090[8] PROGMEM;
+extern const uint8_t cyr_d091[8] PROGMEM;
+extern const uint8_t cyr_d092[8] PROGMEM;
+extern const uint8_t cyr_d093[8] PROGMEM;
+extern const uint8_t cyr_d094[8] PROGMEM;
+extern const uint8_t cyr_d095[8] PROGMEM;
+extern const uint8_t cyr_d096[8] PROGMEM;
+extern const uint8_t cyr_d097[8] PROGMEM;
+extern const uint8_t cyr_d098[8] PROGMEM;
+extern const uint8_t cyr_d099[8] PROGMEM;
+extern const uint8_t cyr_d09a[8] PROGMEM;
+extern const uint8_t cyr_d09b[8] PROGMEM;
+extern const uint8_t cyr_d09c[8] PROGMEM;
+extern const uint8_t cyr_d09d[8] PROGMEM;
+extern const uint8_t cyr_d09e[8] PROGMEM;
+extern const uint8_t cyr_d09f[8] PROGMEM;
+extern const uint8_t cyr_d0a0[8] PROGMEM;
+extern const uint8_t cyr_d0a1[8] PROGMEM;
+extern const uint8_t cyr_d0a2[8] PROGMEM;
+extern const uint8_t cyr_d0a3[8] PROGMEM;
+extern const uint8_t cyr_d0a4[8] PROGMEM;
+extern const uint8_t cyr_d0a5[8] PROGMEM;
+extern const uint8_t cyr_d0a6[8] PROGMEM;
+extern const uint8_t cyr_d0a7[8] PROGMEM;
+extern const uint8_t cyr_d0a8[8] PROGMEM;
+extern const uint8_t cyr_d0a9[8] PROGMEM;
+extern const uint8_t cyr_d0aa[8] PROGMEM;
+extern const uint8_t cyr_d0ab[8] PROGMEM;
+extern const uint8_t cyr_d0ac[8] PROGMEM;
+extern const uint8_t cyr_d0ad[8] PROGMEM;
+extern const uint8_t cyr_d0ae[8] PROGMEM;
+extern const uint8_t cyr_d0af[8] PROGMEM;
+extern const uint8_t cyr_d0b0[8] PROGMEM;
+extern const uint8_t cyr_d0b1[8] PROGMEM;
+extern const uint8_t cyr_d0b2[8] PROGMEM;
+extern const uint8_t cyr_d0b3[8] PROGMEM;
+extern const uint8_t cyr_d0b4[8] PROGMEM;
+extern const uint8_t cyr_d0b5[8] PROGMEM;
+extern const uint8_t cyr_d0b6[8] PROGMEM;
+extern const uint8_t cyr_d0b7[8] PROGMEM;
+extern const uint8_t cyr_d0b8[8] PROGMEM;
+extern const uint8_t cyr_d0b9[8] PROGMEM;
+extern const uint8_t cyr_d0ba[8] PROGMEM;
+extern const uint8_t cyr_d0bb[8] PROGMEM;
+extern const uint8_t cyr_d0bc[8] PROGMEM;
+extern const uint8_t cyr_d0bd[8] PROGMEM;
+extern const uint8_t cyr_d0be[8] PROGMEM;
+extern const uint8_t cyr_d0bf[8] PROGMEM;
+extern const uint8_t cyr_d180[8] PROGMEM;
+extern const uint8_t cyr_d181[8] PROGMEM;
+extern const uint8_t cyr_d182[8] PROGMEM;
+extern const uint8_t cyr_d183[8] PROGMEM;
+extern const uint8_t cyr_d184[8] PROGMEM;
+extern const uint8_t cyr_d185[8] PROGMEM;
+extern const uint8_t cyr_d186[8] PROGMEM;
+extern const uint8_t cyr_d187[8] PROGMEM;
+extern const uint8_t cyr_d188[8] PROGMEM;
+extern const uint8_t cyr_d189[8] PROGMEM;
+extern const uint8_t cyr_d18a[8] PROGMEM;
+extern const uint8_t cyr_d18b[8] PROGMEM;
+extern const uint8_t cyr_d18c[8] PROGMEM;
+extern const uint8_t cyr_d18d[8] PROGMEM;
+extern const uint8_t cyr_d18e[8] PROGMEM;
+extern const uint8_t cyr_d18f[8] PROGMEM;

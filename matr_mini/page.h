@@ -1,14 +1,5 @@
-#ifndef _PAGE_H_
+#pragma once
+
 #include <Arduino.h>
 
-class Page{
-public: 
-    Page();
-    String mainPage; 
-private:
-    String index();
-};
-
-extern Page page;
-
-#endif
+extern const char PAGE_INDEX_HTML[] PROGMEM;

@@ -1,46 +1,37 @@
-#ifndef __DISPLAY_H
-#define __DISPLAY_H
+#pragma once
 
 #include "MATR.h"
-#include "Arduino.h"
 #include "MemHandler.h"
 
 class Display : public MATR {
-
 public:
   using MATR::MATR;
-  Memory memory;
-  void inserDigiatl(uint8_t dig);
-  void inserDigiatl(uint8_t dig, int sh);
-  void insertShape(uint8_t *array);
-  void insertShiftShape(uint8_t *array, int sh);
-  void scrollLeft(int scr);
-  void scrollRight(int scr);
-  void scrollRightLoop();
-  void printChar(char ch);
-  void scrollLeftString(unsigned long score);
+
+  void begin();
+  bool setMessage(const String &message);
+  void pollSerial();
+  void setScore(unsigned long stepInterval);
   void scrollLeftString();
-  void setScore(unsigned long score_);
-  bool _scrollingActive = false;       // флаг: идёт ли прокрутка сейчас
 
 protected:
-  uint8_t reverseChar(uint8_t ch);
-  uint8_t *getAsciiArray(uint8_t ch);
-  uint8_t *getCyrillicArray(unsigned short int ch);
-  void insertToDispBuffer(uint8_t *array);
-  void insertToDispBuffer(uint8_t *array, int sh);
+  uint8_t reverseChar(uint8_t ch) const;
+  const uint8_t *getAsciiArray(uint8_t ch) const;
+  const uint8_t *getCyrillicArray(unsigned short ch) const;
+  int getWidthShape(const uint8_t *fig) const;
+  void sliceShapeByCordY(const uint8_t *shape, int position);
 
 private:
-  int getWidthShape(uint8_t *fig);
-  char *createString(char myInt);
-  void sliceShapeByCordY(uint8_t *shape, int position);
-  uint8_t *buffer = (uint8_t *)calloc(8, sizeof(uint8_t));
+  const uint8_t *glyphForChar(const char *text, unsigned int index, int &consumed) const;
 
-  unsigned long _lastStepTime;         // время последнего шага (для millis)
-  unsigned long _stepInterval;         // интервал между шагами (бывший score)
-  unsigned int _charCounter = 0;      // счетчик строки
-  int _shiftCounter = 7; 
-  int w = 0;
+  Memory memory_;
+
+  unsigned long _lastStepTime = 0;
+  unsigned long _stepInterval = 100;
+  unsigned int _charIndex = 0;
+  int _shiftCounter = 7;
+  int _w = 0;
+  const uint8_t *_glyph = nullptr;
+  bool _glyphLoaded = false;
+  bool _scrollingActive = false;
+  bool _blankShown = true;
 };
-
-#endif

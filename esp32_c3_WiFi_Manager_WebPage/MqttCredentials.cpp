@@ -53,6 +53,7 @@ bool MqttCredentials::load() {
   _password = doc["password"].as<String>();
   _cmdTopic = doc["cmdTopic"].as<String>();
   _stateTopic = doc["stateTopic"].as<String>();
+  _deviceKey = doc["deviceKey"].as<String>();
   return true;
 }
 
@@ -64,6 +65,7 @@ bool MqttCredentials::save() {
   doc["password"] = _password;
   doc["cmdTopic"] = _cmdTopic;
   doc["stateTopic"] = _stateTopic;
+  doc["deviceKey"] = _deviceKey;
   String data = serializeData(doc);
   saveData(data);
   return true;
@@ -81,6 +83,8 @@ String MqttCredentials::getCmdTopic() const { return _cmdTopic; }
 void MqttCredentials::setCmdTopic(const String& cmdTopic) { _cmdTopic = cmdTopic; }
 String MqttCredentials::getStateTopic() const { return _stateTopic; }
 void MqttCredentials::setStateTopic(const String& stateTopic) { _stateTopic = stateTopic; }
+String MqttCredentials::getDeviceKey() const { return _deviceKey; }
+void MqttCredentials::setDeviceKey(const String& deviceKey) { _deviceKey = deviceKey; }
 
 bool MqttCredentials::isEmpty() const {
   return _server.length() == 0 && _user.length() == 0 && _password.length() == 0;
