@@ -1,0 +1,35 @@
+name: matr_mini
+
+"on":
+  push:
+    paths:
+      - 'matr_mini/**'
+      - '.github/workflows/matr_mini.yml'
+  pull_request:
+    paths:
+      - 'matr_mini/**'
+      - '.github/workflows/matr_mini.yml'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Static tests
+        run: python3 matr_mini/tests/test_static.py
+
+      - name: Install arduino-cli
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR="$HOME/bin" sh
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Install ESP8266 core
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp8266:esp8266@3.1.2
+
+      - name: Compile matr_mini
+        run: arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --warnings all matr_mini
