@@ -1,0 +1,47 @@
+#pragma once
+
+#include <Arduino.h>
+
+class Config {
+public:
+  bool begin();
+  const char *ssid() const { return values.ssid; }
+  const char *apPassword() const { return values.apPassword; }
+  const char *adminPassword() const { return values.adminPassword; }
+  const char *hostname() const { return values.hostname; }
+  const char *ip() const { return values.ip; }
+  const char *gateway() const { return values.gateway; }
+  const char *subnet() const { return values.subnet; }
+
+  bool apply(const String &ssid,
+             const String &apPassword,
+             const String &adminPassword,
+             const String &hostname,
+             const String &ip,
+             const String &gateway,
+             const String &subnet,
+             String &error);
+
+private:
+  struct Values {
+    char ssid[33];
+    char apPassword[64];
+    char adminPassword[64];
+    char hostname[33];
+    char ip[16];
+    char gateway[16];
+    char subnet[16];
+  };
+
+  static void defaults(Values &v);
+  static bool loadFile(Values &v);
+  static bool writeFile(const Values &v);
+  static bool validSsid(const String &value);
+  static bool validPassword(const String &value);
+  static bool validHostname(const String &value);
+  static bool validIPv4(const String &value);
+  static void copy(char *dest, size_t capacity, const String &value);
+
+  bool mounted = false;
+  Values values{};
+};

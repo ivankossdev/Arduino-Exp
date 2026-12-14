@@ -177,6 +177,7 @@ const char PAGE_INDEX_HTML[] PROGMEM = R"==(
                 <div class="hint">JavaScript отключён: длина сообщения будет проверена на сервере.</div>
             </noscript>
         </form>
+        <div class="hint"><a href="/config" style="color: #1e3c72;">Настройки устройства</a></div>
     </div>
     <script>
         (function () {
@@ -223,6 +224,132 @@ const char PAGE_INDEX_HTML[] PROGMEM = R"==(
             updateCounter();
         })();
     </script>
+</body>
+</html>
+    )==";
+
+const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Настройки</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .box {
+            background: rgba(255, 255, 255, 0.97);
+            padding: 30px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 520px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+        h2 {
+            color: #1e3c72;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+        .note {
+            color: #555;
+            font-size: 0.9rem;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            color: #1e3c72;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin: 12px 0 5px;
+        }
+        input {
+            width: 100%;
+            padding: 11px 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1rem;
+            outline: none;
+            background: #f5f7fa;
+        }
+        input:focus {
+            border-color: #1e3c72;
+            background: #fff;
+        }
+        button {
+            width: 100%;
+            margin-top: 20px;
+            padding: 13px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(45deg, #1e3c72, #2a5298);
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .hint {
+            color: #555;
+            font-size: 0.85rem;
+            margin-top: 8px;
+        }
+        .links {
+            margin-top: 18px;
+            text-align: center;
+        }
+        .links a {
+            color: #1e3c72;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h2>Настройки устройства</h2>
+        <p class="note">Логин веб-интерфейса и OTA: <strong>admin</strong></p>
+        <form method="post" action="/config">
+            <label for="ssid">Имя Wi-Fi сети (AP SSID)</label>
+            <input type="text" id="ssid" name="ssid" value="{{SSID}}" maxlength="32" required>
+
+            <label for="ap_password">Новый пароль Wi-Fi (пусто — не менять)</label>
+            <input type="password" id="ap_password" name="ap_password" autocomplete="new-password" minlength="8" maxlength="63">
+
+            <label for="admin_password">Новый пароль администратора (пусто — не менять)</label>
+            <input type="password" id="admin_password" name="admin_password" autocomplete="new-password" minlength="8" maxlength="63">
+
+            <label for="hostname">Имя хоста (mDNS)</label>
+            <input type="text" id="hostname" name="hostname" value="{{HOSTNAME}}" maxlength="32" required>
+
+            <label for="ip">IP-адрес точки доступа</label>
+            <input type="text" id="ip" name="ip" value="{{IP}}" required>
+
+            <label for="gateway">Шлюз</label>
+            <input type="text" id="gateway" name="gateway" value="{{GATEWAY}}" required>
+
+            <label for="subnet">Маска подсети</label>
+            <input type="text" id="subnet" name="subnet" value="{{SUBNET}}" required>
+
+            <div class="hint">
+                После сохранения устройство перезагрузится. При смене SSID, пароля Wi-Fi или IP
+                текущее подключение к точке доступа прервётся.
+            </div>
+            <button type="submit">Сохранить</button>
+        </form>
+        <div class="links"><a href="/">← Вернуться к форме</a></div>
+    </div>
 </body>
 </html>
     )==";
