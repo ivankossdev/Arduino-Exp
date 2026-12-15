@@ -216,11 +216,15 @@ if index_match and config_match:
         "csrf",
         "ssid",
         "ap_password",
+        "ap_password_confirm",
         "channel",
         "admin_password",
+        "admin_password_confirm",
         "ota_password",
+        "ota_password_confirm",
         "sta_ssid",
         "sta_password",
+        "sta_password_confirm",
         "sta_open",
         "hostname",
         "ip",
@@ -233,6 +237,23 @@ if index_match and config_match:
         f"unexpected main form fields: {index_fields}",
     )
     check("{{CSRF}}" in index_html, "main form has no CSRF placeholder")
+    check("{{MESSAGE}}" in index_html, "main form has no message value placeholder")
+    check(
+        "{{CURRENT_MESSAGE}}" in index_html,
+        "main form has no current-message placeholder",
+    )
+    check(
+        "{{SERVER_NOTICE}}" in index_html,
+        "main form has no server notice placeholder",
+    )
+    check(
+        'name="action" value="check"' in index_html,
+        "main form has no no-JS length-check button",
+    )
+    check(
+        'name="action" value="clear"' in index_html,
+        "main form has no clear-message button",
+    )
     check("{{CSRF}}" in config_html, "config form has no CSRF placeholder")
     check("{{CHANNEL}}" in config_html, "config form has no channel placeholder")
     check("{{STASSID}}" in config_html, "config form has no STA SSID placeholder")

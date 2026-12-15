@@ -132,6 +132,8 @@ String escapeHtml(const String &value) {
       case '>': escaped += "&gt;"; break;
       case '"': escaped += "&quot;"; break;
       case '\'': escaped += "&#39;"; break;
+      case '{': escaped += "&#123;"; break;
+      case '}': escaped += "&#125;"; break;
       default: escaped += c; break;
     }
   }
@@ -221,9 +223,24 @@ void sendCsrfCookie() {
   server.sendHeader("Set-Cookie", "matr_csrf=" + csrfToken + "; Path=/; HttpOnly; SameSite=Strict");
 }
 
-void sendIndexPage() {
+void sendIndexPage(const String &message, const String &notice) {
   String html = String(PAGE_INDEX_HTML);
   html.replace("{{CSRF}}", csrfToken);
+
+  const String currentMessage = String(matr.currentMessage());
+  String currentDisplay;
+  if (currentMessage.length() == 0) {
+    currentDisplay = "(пусто)";
+  } else {
+    currentDisplay = escapeHtml(currentMessage);
+    currentDisplay += " (";
+    currentDisplay += String(static_cast<unsigned int>(currentMessage.length()));
+    currentDisplay += " байт)";
+  }
+
+  html.replace("{{MESSAGE}}", escapeHtml(message));
+  html.replace("{{CURRENT_MESSAGE}}", currentDisplay);
+  html.replace("{{SERVER_NOTICE}}", escapeHtml(notice));
 
   server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   server.sendHeader("Pragma", "no-cache");
@@ -298,7 +315,7 @@ void handleCaptivePortalProbe() {
 }
 
 void handlePortalPage() {
-  sendIndexPage();
+  sendIndexPage(String(), String());
 }
 
 bool isLocalAddress(const String &host) {
@@ -341,7 +358,7 @@ void handleRoot() {
   if (!requireAuthentication()) {
     return;
   }
-  sendIndexPage();
+  sendIndexPage(String(), String());
 }
 
 void handleForm() {
@@ -365,13 +382,61 @@ void handleForm() {
     return;
   }
 
+  const String action = server.hasArg("action") ? server.arg("action") : String();
+
+  if (action == "clear") {
+    const SaveResult clearResult = matr.setMessage(String());
+    if (clearResult != SaveResult::Ok) {
+      if (clearResult == SaveResult::RateLimited) {
+        server.sendHeader("Retry-After", String(Memory::kMinWriteIntervalMs / 1000));
+        sendErrorPage(429,
+                      "Сообщение изменено слишком недавно. Подождите 2 секунды и повторите.",
+                      String(),
+                      false,
+                      "/portal",
+                      "← Вернуться к форме");
+      } else {
+        sendErrorPage(500,
+                      "Не удалось очистить сообщение: ошибка файловой системы. Подробности в Serial.",
+                      String(),
+                      false,
+                      "/portal",
+                      "← Вернуться к форме");
+      }
+      return;
+    }
+
+    server.sendHeader("Location", "/", true);
+    server.send(303, "text/plain", "");
+    return;
+  }
+
   if (!server.hasArg("message")) {
-    sendErrorPage(400, "Не передан параметр message", String(), true, "/", "← Вернуться к форме");
+    sendErrorPage(400, "Не передан параметр message", String(), false, "/", "← Вернуться к форме");
     return;
   }
 
   String message = server.arg("message");
   message.trim();
+
+  if (action == "check") {
+    String notice = "Длина сообщения: ";
+    notice += String(static_cast<unsigned int>(message.length()));
+    notice += " / ";
+    notice += String(static_cast<unsigned int>(Memory::kMaxLength));
+    notice += " байт.";
+    if (message.length() > Memory::kMaxLength) {
+      notice += " Превышает лимит.";
+    }
+
+    String prefilled = message;
+    if (prefilled.length() > 1024) {
+      prefilled = String();
+      notice += " Текст не помещён обратно в поле.";
+    }
+    sendIndexPage(prefilled, notice);
+    return;
+  }
 
   if (message.length() > Memory::kMaxLength) {
     String error = "Сообщение слишком длинное: ";
@@ -459,11 +524,19 @@ void handleConfig() {
 
   String ssid = server.hasArg("ssid") ? server.arg("ssid") : String();
   String apPassword = server.hasArg("ap_password") ? server.arg("ap_password") : String();
+  String apPasswordConfirm =
+      server.hasArg("ap_password_confirm") ? server.arg("ap_password_confirm") : String();
   String channel = server.hasArg("channel") ? server.arg("channel") : String();
   String adminPassword = server.hasArg("admin_password") ? server.arg("admin_password") : String();
+  String adminPasswordConfirm =
+      server.hasArg("admin_password_confirm") ? server.arg("admin_password_confirm") : String();
   String otaPassword = server.hasArg("ota_password") ? server.arg("ota_password") : String();
+  String otaPasswordConfirm =
+      server.hasArg("ota_password_confirm") ? server.arg("ota_password_confirm") : String();
   String staSsid = server.hasArg("sta_ssid") ? server.arg("sta_ssid") : String();
   String staPassword = server.hasArg("sta_password") ? server.arg("sta_password") : String();
+  String staPasswordConfirm =
+      server.hasArg("sta_password_confirm") ? server.arg("sta_password_confirm") : String();
   const bool staOpen = server.hasArg("sta_open");
   const bool staProvided = server.hasArg("sta_ssid");
   String hostname = server.hasArg("hostname") ? server.arg("hostname") : String();
@@ -480,20 +553,39 @@ void handleConfig() {
   subnet.trim();
 
   String error;
-  if (!config.apply(ssid,
-                    apPassword,
-                    channel,
-                    adminPassword,
-                    otaPassword,
-                    staSsid,
-                    staPassword,
-                    staOpen,
-                    staProvided,
-                    hostname,
-                    ip,
-                    gateway,
-                    subnet,
-                    error)) {
+  if ((apPassword.length() > 0 || apPasswordConfirm.length() > 0) &&
+      apPassword != apPasswordConfirm) {
+    error = "Пароли Wi-Fi не совпадают";
+  } else if ((adminPassword.length() > 0 || adminPasswordConfirm.length() > 0) &&
+             adminPassword != adminPasswordConfirm) {
+    error = "Пароли администратора не совпадают";
+  } else if ((otaPassword.length() > 0 || otaPasswordConfirm.length() > 0) &&
+             otaPassword != otaPasswordConfirm) {
+    error = "Пароли OTA не совпадают";
+  } else if (!staOpen &&
+             (staPassword.length() > 0 || staPasswordConfirm.length() > 0) &&
+             staPassword != staPasswordConfirm) {
+    error = "Пароли домашней Wi-Fi не совпадают";
+  }
+
+  if (error.length() == 0) {
+    config.apply(ssid,
+                 apPassword,
+                 channel,
+                 adminPassword,
+                 otaPassword,
+                 staSsid,
+                 staPassword,
+                 staOpen,
+                 staProvided,
+                 hostname,
+                 ip,
+                 gateway,
+                 subnet,
+                 error);
+  }
+
+  if (error.length() > 0) {
     String message = "Не удалось применить настройки: ";
     message += error;
     sendErrorPage(400, message, String(), false, "/config", "← Вернуться к настройкам");

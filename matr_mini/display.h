@@ -9,6 +9,7 @@ public:
 
   bool begin();
   SaveResult setMessage(const String &message);
+  const char *currentMessage() const { return memory_.data(); }
   void pollSerial();
   void setScore(unsigned long stepInterval);
   void scrollLeftString();

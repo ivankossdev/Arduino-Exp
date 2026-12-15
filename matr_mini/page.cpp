@@ -63,6 +63,26 @@ const char PAGE_INDEX_HTML[] PROGMEM = R"==(
             padding-bottom: 15px;
         }
 
+        .current-box {
+            background: #f5f7fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            word-break: break-word;
+        }
+
+        .current-label {
+            color: #666;
+            font-size: 0.85rem;
+            margin-bottom: 6px;
+        }
+
+        .current-value {
+            color: #1e3c72;
+            font-weight: 600;
+        }
+
         .action-form {
             display: flex;
             flex-direction: column;
@@ -138,11 +158,33 @@ const char PAGE_INDEX_HTML[] PROGMEM = R"==(
             transform: scale(0.98);
         }
 
+        .secondary-btn {
+            background: linear-gradient(45deg, #4b6cb7, #2a5298);
+            font-size: 0.95rem;
+            padding: 12px 20px;
+        }
+
+        .secondary-btn:hover {
+            background: linear-gradient(45deg, #3a5795, #1e3c72);
+        }
+
+        .clear-form {
+            margin-top: 15px;
+        }
+
+        .clear-form .submit-btn {
+            width: 100%;
+        }
+
         .hint {
             text-align: center;
             color: #555;
             font-size: 0.9rem;
             margin-top: 15px;
+        }
+
+        #serverNotice:empty {
+            display: none;
         }
 
         @media (max-width: 480px) {
@@ -160,23 +202,39 @@ const char PAGE_INDEX_HTML[] PROGMEM = R"==(
         <h2>⚙️ Action</h2>
         <div class="greeting-text">Введите строку для отправки</div>
 
+        <div class="current-box">
+            <div class="current-label">Текущее сообщение</div>
+            <div class="current-value">{{CURRENT_MESSAGE}}</div>
+        </div>
+
         <form class="action-form" id="sendForm" action="/postform/" method="post">
             <input type="hidden" name="csrf" value="{{CSRF}}">
             <div class="input-group">
                 <span class="field-icon">📝</span>
-                <input type="text" name="message" id="inputData" class="input-field" 
-                       placeholder="Введите сообщение" required>
+                <input type="text" name="message" id="inputData" class="input-field"
+                       value="{{MESSAGE}}" placeholder="Введите сообщение" required>
             </div>
             <button type="submit" class="submit-btn">
                 <span>📨</span> Send
+            </button>
+            <button type="submit" name="action" value="check" class="submit-btn secondary-btn">
+                Проверить длину
             </button>
             <div class="hint">
                 Нажмите «Send», чтобы отправить данные. Максимум 511 байт (русская буква — 2 байта).
                 <span id="byteCounter" style="display: none"><span id="byteCount">0</span> / 511 байт</span>
             </div>
+            <div class="hint" id="serverNotice">{{SERVER_NOTICE}}</div>
             <noscript>
-                <div class="hint">JavaScript отключён: длина сообщения будет проверена на сервере.</div>
+                <div class="hint">JavaScript отключён: нажмите «Проверить длину» для подсчёта на сервере.</div>
             </noscript>
+        </form>
+
+        <form class="clear-form" action="/postform/" method="post">
+            <input type="hidden" name="csrf" value="{{CSRF}}">
+            <button type="submit" name="action" value="clear" class="submit-btn secondary-btn">
+                Очистить сообщение
+            </button>
         </form>
         <div class="hint"><a href="/config" style="color: #1e3c72;">Настройки устройства</a></div>
     </div>
@@ -338,21 +396,29 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
 
             <label for="ap_password">Новый пароль Wi-Fi (пусто — не менять)</label>
             <input type="password" id="ap_password" name="ap_password" autocomplete="new-password" minlength="8" maxlength="63">
+            <label for="ap_password_confirm">Повторите пароль Wi-Fi (пусто — не менять)</label>
+            <input type="password" id="ap_password_confirm" name="ap_password_confirm" autocomplete="new-password" minlength="8" maxlength="63">
 
             <label for="channel">Канал Wi-Fi точки доступа (1–13)</label>
             <input type="number" id="channel" name="channel" min="1" max="13" value="{{CHANNEL}}" required>
 
             <label for="admin_password">Новый пароль администратора (пусто — не менять)</label>
             <input type="password" id="admin_password" name="admin_password" autocomplete="new-password" minlength="8" maxlength="63">
+            <label for="admin_password_confirm">Повторите пароль администратора (пусто — не менять)</label>
+            <input type="password" id="admin_password_confirm" name="admin_password_confirm" autocomplete="new-password" minlength="8" maxlength="63">
 
             <label for="ota_password">Новый пароль OTA (пусто — не менять)</label>
             <input type="password" id="ota_password" name="ota_password" autocomplete="new-password" minlength="8" maxlength="63">
+            <label for="ota_password_confirm">Повторите пароль OTA (пусто — не менять)</label>
+            <input type="password" id="ota_password_confirm" name="ota_password_confirm" autocomplete="new-password" minlength="8" maxlength="63">
 
             <label for="sta_ssid">SSID домашней Wi-Fi (пусто — STA выключен)</label>
             <input type="text" id="sta_ssid" name="sta_ssid" value="{{STASSID}}" maxlength="32">
 
             <label for="sta_password">Пароль домашней Wi-Fi (пусто — не менять)</label>
             <input type="password" id="sta_password" name="sta_password" autocomplete="new-password" minlength="8" maxlength="63">
+            <label for="sta_password_confirm">Повторите пароль домашней Wi-Fi (пусто — не менять)</label>
+            <input type="password" id="sta_password_confirm" name="sta_password_confirm" autocomplete="new-password" minlength="8" maxlength="63">
 
             <label class="check" for="sta_open">
                 <input type="checkbox" id="sta_open" name="sta_open" value="1" {{STAOPEN_CHECKED}}>
