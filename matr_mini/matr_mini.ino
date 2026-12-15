@@ -23,6 +23,17 @@ String csrfToken;
 bool stationEnabled = false;
 int lastStationStatus = -1;
 
+// On NodeMCU / ESP-12E the onboard FLASH button pulls GPIO0 low.
+constexpr uint8_t kRecoveryButtonPin = 0;
+constexpr unsigned long kRecoveryHoldMs = 5000UL;
+constexpr unsigned long kRecoveryWindowMs = 5UL * 60UL * 1000UL;
+
+bool recoveryMode = false;
+unsigned long recoveryDeadline = 0;
+int apChannel = 5;
+bool recoveryButtonDown = false;
+unsigned long recoveryButtonDownAt = 0;
+
 const char kAdminUser[] = "admin";
 
 constexpr uint8_t kAuthSlotCount = 8;
@@ -248,6 +259,78 @@ void sendIndexPage(const String &message, const String &notice) {
   server.sendHeader("Expires", "-1");
   sendCsrfCookie();
   server.send(200, "text/html; charset=utf-8", html);
+}
+
+int currentSoftApChannel() {
+  const int channel = static_cast<int>(WiFi.channel());
+  return (channel >= 1 && channel <= 13) ? channel : apChannel;
+}
+
+String makeRecoverySsid() {
+  String ssid = String(config.ssid()) + "-RECOVERY";
+  if (ssid.length() > 32) {
+    ssid.remove(32);
+  }
+  return ssid;
+}
+
+void enterRecoveryMode() {
+  if (recoveryMode) {
+    return;
+  }
+
+  const String recoverySsid = makeRecoverySsid();
+  if (!WiFi.softAP(recoverySsid.c_str(), nullptr, currentSoftApChannel())) {
+    Serial.println("Recovery mode: failed to open AP");
+    return;
+  }
+
+  recoveryMode = true;
+  recoveryDeadline = millis() + kRecoveryWindowMs;
+  Serial.println("Recovery mode: AP is open for 5 minutes");
+  Serial.print("Recovery SSID: ");
+  Serial.println(recoverySsid);
+  Serial.print("Recovery URL: http://");
+  Serial.print(WiFi.softAPIP());
+  Serial.println("/config");
+}
+
+void exitRecoveryMode() {
+  if (!recoveryMode) {
+    return;
+  }
+
+  recoveryMode = false;
+  if (!WiFi.softAP(config.ssid(), config.apPassword(), currentSoftApChannel())) {
+    Serial.println("Recovery mode: failed to restore AP password, restarting");
+    ESP.restart();
+    return;
+  }
+  Serial.println("Recovery mode ended");
+}
+
+void updateRecoveryMode() {
+  if (recoveryMode && static_cast<long>(millis() - recoveryDeadline) >= 0) {
+    exitRecoveryMode();
+    return;
+  }
+
+  const bool buttonDown = digitalRead(kRecoveryButtonPin) == LOW;
+  if (!buttonDown) {
+    recoveryButtonDown = false;
+    return;
+  }
+
+  if (!recoveryButtonDown) {
+    recoveryButtonDown = true;
+    recoveryButtonDownAt = millis();
+    return;
+  }
+
+  if (!recoveryMode &&
+      static_cast<unsigned long>(millis() - recoveryButtonDownAt) >= kRecoveryHoldMs) {
+    enterRecoveryMode();
+  }
 }
 
 void sendErrorPage(int code,
@@ -481,12 +564,24 @@ void handleForm() {
 }
 
 void handleConfig() {
-  if (!requireAuthentication()) {
+  const bool recoveryAccess =
+      recoveryMode &&
+      static_cast<long>(millis() - recoveryDeadline) < 0 &&
+      server.client().localIP() == WiFi.softAPIP();
+  if (!recoveryAccess && !requireAuthentication()) {
     return;
   }
 
   if (server.method() == HTTP_GET) {
     String html = String(PAGE_CONFIG_HTML);
+    String recoveryNotice;
+    if (recoveryAccess) {
+      recoveryNotice =
+          "<div class=\"recovery-note\"><strong>Режим восстановления.</strong> "
+          "Точка доступа временно открыта (SSID с суффиксом -RECOVERY). Задайте новые "
+          "пароли Wi-Fi и администратора; через 5 минут режим закроется.</div>";
+    }
+    html.replace("{{RECOVERY_NOTICE}}", recoveryNotice);
     html.replace("{{CSRF}}", csrfToken);
     html.replace("{{CHANNEL}}", escapeHtml(config.channel()));
     html.replace("{{HOSTNAME}}", escapeHtml(config.hostname()));
@@ -554,8 +649,10 @@ void handleConfig() {
   subnet.trim();
 
   String error;
-  if ((apPassword.length() > 0 || apPasswordConfirm.length() > 0) &&
-      apPassword != apPasswordConfirm) {
+  if (recoveryAccess && (apPassword.length() == 0 || adminPassword.length() == 0)) {
+    error = "В режиме восстановления задайте новые пароли Wi-Fi и администратора";
+  } else if ((apPassword.length() > 0 || apPasswordConfirm.length() > 0) &&
+             apPassword != apPasswordConfirm) {
     error = "Пароли Wi-Fi не совпадают";
   } else if ((adminPassword.length() > 0 || adminPasswordConfirm.length() > 0) &&
              adminPassword != adminPasswordConfirm) {
@@ -630,6 +727,7 @@ void handleNotFound() {
 void setup() {
   Serial.begin(115200);
   Serial.println();
+  pinMode(kRecoveryButtonPin, INPUT_PULLUP);
 
   storageBegin();
   const bool configReady = config.begin();
@@ -676,6 +774,7 @@ void setup() {
   if (channel < 1 || channel > 13) {
     channel = 5;
   }
+  apChannel = channel;
 
   WiFi.persistent(false);
   WiFi.setAutoReconnect(true);
@@ -743,6 +842,8 @@ void setup() {
 }
 
 void loop() {
+  updateRecoveryMode();
+
   if (stationEnabled) {
     const int status = static_cast<int>(WiFi.status());
     if (status != lastStationStatus) {

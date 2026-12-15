@@ -328,6 +328,16 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
             text-align: center;
             margin-bottom: 15px;
         }
+        .recovery-note {
+            background: #fff3cd;
+            border: 1px solid #ffeeba;
+            border-radius: 8px;
+            color: #856404;
+            font-size: 0.9rem;
+            line-height: 1.4;
+            margin-bottom: 15px;
+            padding: 10px 12px;
+        }
         label {
             display: block;
             color: #1e3c72;
@@ -389,6 +399,7 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
     <div class="box">
         <h2>Настройки устройства</h2>
         <p class="note">Логин веб-интерфейса: <strong>admin</strong>. OTA использует отдельный пароль.</p>
+        {{RECOVERY_NOTICE}}
         <form method="post" action="/config">
             <input type="hidden" name="csrf" value="{{CSRF}}">
             <label for="ssid">Имя Wi-Fi сети (AP SSID)</label>
@@ -444,7 +455,7 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
             </div>
             <button type="submit">Сохранить</button>
         </form>
-        <div class="links"><a href="/">← Вернуться к форме</a></div>
+        <div class="links"><a href="/portal">← Вернуться к форме</a></div>
     </div>
 </body>
 </html>

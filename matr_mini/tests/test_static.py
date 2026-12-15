@@ -259,6 +259,10 @@ if index_match and config_match:
     )
     check("{{CSRF}}" in config_html, "config form has no CSRF placeholder")
     check("{{CHANNEL}}" in config_html, "config form has no channel placeholder")
+    check(
+        "{{RECOVERY_NOTICE}}" in config_html,
+        "config form has no recovery notice placeholder",
+    )
     check("{{STASSID}}" in config_html, "config form has no STA SSID placeholder")
     check(
         "{{STAOPEN_CHECKED}}" in config_html,
@@ -348,6 +352,35 @@ check(
 check(
     "migrateFromEeprom" not in mem_h and "migrateFromEeprom" not in mem_cpp,
     "EEPROM migration code remains in MemHandler",
+)
+
+# --- Password recovery mode ------------------------------------------------
+
+check(
+    "recoveryAccess" in config_body,
+    "config handler has no recovery access check",
+)
+check(
+    "WiFi.softAPIP()" in config_body,
+    "recovery access is not restricted to AP clients",
+)
+check(
+    "В режиме восстановления задайте новые пароли Wi-Fi и администратора" in config_body,
+    "recovery mode does not require new AP/admin passwords",
+)
+check(
+    "WiFi.softAP(recoverySsid.c_str(), nullptr" in ino
+    and '"-RECOVERY"' in ino,
+    "recovery mode does not open a separate unsecured AP",
+)
+check(
+    "WiFi.softAP(config.ssid(), config.apPassword(), currentSoftApChannel())" in ino,
+    "recovery mode does not restore the old AP password",
+)
+check(
+    "pinMode(kRecoveryButtonPin, INPUT_PULLUP)" in ino
+    and "updateRecoveryMode();" in ino,
+    "physical recovery button is not configured",
 )
 
 if errors:
