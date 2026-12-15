@@ -1,3 +1,20 @@
+// ============================================================================
+// matr_mini.ino
+// Оглавление:
+//   1. Подключения
+//   2. Глобальные объекты и общие константы
+//   3. Аутентификация и rate limit
+//   4. HTML, CSRF и служебные HTTP-ответы
+//   5. Восстановление доступа
+//   6. Captive portal и проверка локального хоста
+//   7. HTTP-обработчики
+//   8. Инициализация и главный цикл
+// ============================================================================
+
+// ============================================================================
+// 1. Подключения
+// ============================================================================
+
 #include "config.h"
 #include "display.h"
 #include "page.h"
@@ -7,6 +24,10 @@
 #include <ESP8266mDNS.h>
 #include <DNSServer.h>
 #include <IPAddress.h>
+
+// ============================================================================
+// 2. Глобальные объекты и общие константы
+// ============================================================================
 
 Display matr(1);  // установка яркости
 
@@ -21,19 +42,13 @@ String csrfToken;
 
 bool stationEnabled = false;
 int lastStationStatus = -1;
-
-// On NodeMCU / ESP-12E the onboard FLASH button pulls GPIO0 low.
-constexpr uint8_t kRecoveryButtonPin = 0;
-constexpr unsigned long kRecoveryHoldMs = 5000UL;
-constexpr unsigned long kRecoveryWindowMs = 5UL * 60UL * 1000UL;
-
-bool recoveryMode = false;
-unsigned long recoveryDeadline = 0;
 int apChannel = 5;
-bool recoveryButtonDown = false;
-unsigned long recoveryButtonDownAt = 0;
 
 const char kAdminUser[] = "admin";
+
+// ============================================================================
+// 3. Аутентификация и rate limit
+// ============================================================================
 
 constexpr uint8_t kAuthSlotCount = 8;
 constexpr uint8_t kAuthMaxFailures = 5;
@@ -130,6 +145,10 @@ bool requireAuthentication() {
   server.requestAuthentication(BASIC_AUTH, "matr_mini", "Authentication required");
   return false;
 }
+
+// ============================================================================
+// 4. HTML, CSRF и служебные HTTP-ответы
+// ============================================================================
 
 String escapeHtml(const String &value) {
   String escaped;
@@ -260,6 +279,71 @@ void sendIndexPage(const String &message, const String &notice) {
   server.send(200, "text/html; charset=utf-8", html);
 }
 
+void sendErrorPage(int code,
+                   const String &message,
+                   const String &retryValue,
+                   bool showRetry,
+                   const char *backUrl,
+                   const char *backLabel) {
+  String html;
+  html.reserve(900 + (showRetry ? retryValue.length() + 160 : 0));
+
+  html += "<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"UTF-8\">"
+          "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
+          "<title>Ошибка</title><style>"
+          "body{font-family:'Segoe UI',Tahoma,sans-serif;background:linear-gradient(135deg,#1e3c72 0%,#2a5298 100%);"
+          "min-height:100vh;display:flex;justify-content:center;align-items:center;padding:20px;margin:0;}"
+          ".box{background:rgba(255,255,255,.97);padding:30px;border-radius:20px;max-width:450px;width:100%;"
+          "box-shadow:0 20px 40px rgba(0,0,0,.4);}"
+          "h2{color:#1e3c72;text-align:center;margin:0 0 15px;}"
+          "p{color:#333;line-height:1.5;margin:0 0 15px;}"
+          "input{width:100%;padding:12px 16px;border:2px solid #e0e0e0;border-radius:10px;font-size:1rem;"
+          "box-sizing:border-box;background:#f5f7fa;}"
+          "button{width:100%;margin-top:12px;padding:12px;border:none;border-radius:10px;"
+          "background:linear-gradient(45deg,#1e3c72,#2a5298);color:#fff;font-size:1rem;font-weight:600;"
+          "cursor:pointer;}a{color:#1e3c72;}.links{margin-top:15px;}"
+          "</style></head><body><div class=\"box\"><h2>Ошибка</h2><p>";
+
+  html += escapeHtml(message);
+  html += "</p>";
+
+  if (showRetry) {
+    html += "<form method=\"post\" action=\"/postform/\">"
+            "<input type=\"hidden\" name=\"csrf\" value=\"";
+    html += csrfToken;
+    html += "\"><input type=\"text\" name=\"message\" value=\"";
+    html += escapeHtml(retryValue);
+    html += "\" required><button type=\"submit\">Повторить</button></form>";
+  }
+
+  html += "<p class=\"links\"><a href=\"";
+  html += backUrl;
+  html += "\">";
+  html += backLabel;
+  html += "</a></p></div></body></html>";
+
+  server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  server.sendHeader("Pragma", "no-cache");
+  server.sendHeader("Expires", "-1");
+  sendCsrfCookie();
+  server.send(code, "text/html; charset=utf-8", html);
+}
+
+// ============================================================================
+// 5. Восстановление доступа
+// ============================================================================
+
+// On NodeMCU / ESP-12E the onboard FLASH button pulls GPIO0 low.
+constexpr uint8_t kRecoveryButtonPin = 0;
+constexpr unsigned long kRecoveryHoldMs = 5000UL;
+constexpr unsigned long kRecoveryWindowMs = 5UL * 60UL * 1000UL;
+
+bool recoveryMode = false;
+unsigned long recoveryDeadline = 0;
+
+bool recoveryButtonDown = false;
+unsigned long recoveryButtonDownAt = 0;
+
 int currentSoftApChannel() {
   const int channel = static_cast<int>(WiFi.channel());
   return (channel >= 1 && channel <= 13) ? channel : apChannel;
@@ -332,55 +416,9 @@ void updateRecoveryMode() {
   }
 }
 
-void sendErrorPage(int code,
-                   const String &message,
-                   const String &retryValue,
-                   bool showRetry,
-                   const char *backUrl,
-                   const char *backLabel) {
-  String html;
-  html.reserve(900 + (showRetry ? retryValue.length() + 160 : 0));
-
-  html += "<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"UTF-8\">"
-          "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
-          "<title>Ошибка</title><style>"
-          "body{font-family:'Segoe UI',Tahoma,sans-serif;background:linear-gradient(135deg,#1e3c72 0%,#2a5298 100%);"
-          "min-height:100vh;display:flex;justify-content:center;align-items:center;padding:20px;margin:0;}"
-          ".box{background:rgba(255,255,255,.97);padding:30px;border-radius:20px;max-width:450px;width:100%;"
-          "box-shadow:0 20px 40px rgba(0,0,0,.4);}"
-          "h2{color:#1e3c72;text-align:center;margin:0 0 15px;}"
-          "p{color:#333;line-height:1.5;margin:0 0 15px;}"
-          "input{width:100%;padding:12px 16px;border:2px solid #e0e0e0;border-radius:10px;font-size:1rem;"
-          "box-sizing:border-box;background:#f5f7fa;}"
-          "button{width:100%;margin-top:12px;padding:12px;border:none;border-radius:10px;"
-          "background:linear-gradient(45deg,#1e3c72,#2a5298);color:#fff;font-size:1rem;font-weight:600;"
-          "cursor:pointer;}a{color:#1e3c72;}.links{margin-top:15px;}"
-          "</style></head><body><div class=\"box\"><h2>Ошибка</h2><p>";
-
-  html += escapeHtml(message);
-  html += "</p>";
-
-  if (showRetry) {
-    html += "<form method=\"post\" action=\"/postform/\">"
-            "<input type=\"hidden\" name=\"csrf\" value=\"";
-    html += csrfToken;
-    html += "\"><input type=\"text\" name=\"message\" value=\"";
-    html += escapeHtml(retryValue);
-    html += "\" required><button type=\"submit\">Повторить</button></form>";
-  }
-
-  html += "<p class=\"links\"><a href=\"";
-  html += backUrl;
-  html += "\">";
-  html += backLabel;
-  html += "</a></p></div></body></html>";
-
-  server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
-  server.sendHeader("Pragma", "no-cache");
-  server.sendHeader("Expires", "-1");
-  sendCsrfCookie();
-  server.send(code, "text/html; charset=utf-8", html);
-}
+// ============================================================================
+// 6. Captive portal и проверка локального хоста
+// ============================================================================
 
 void sendPortalRedirect() {
   const String location = "http://" + server.client().localIP().toString() + "/portal";
@@ -433,6 +471,10 @@ bool redirectForeignHost() {
   sendPortalRedirect();
   return true;
 }
+
+// ============================================================================
+// 7. HTTP-обработчики
+// ============================================================================
 
 void handleRoot() {
   if (redirectForeignHost()) {
@@ -714,6 +756,10 @@ void handleNotFound() {
   }
   sendErrorPage(404, "Страница не найдена", String(), false, "/", "← На главную");
 }
+
+// ============================================================================
+// 8. Инициализация и главный цикл
+// ============================================================================
 
 void setup() {
   Serial.begin(115200);
