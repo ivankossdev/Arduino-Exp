@@ -500,8 +500,7 @@ void handleForm() {
     return;
   }
 
-  String message = server.arg("message");
-  message.trim();
+  const String message = server.arg("message");
 
   if (action == "check") {
     String notice = "Длина сообщения: ";

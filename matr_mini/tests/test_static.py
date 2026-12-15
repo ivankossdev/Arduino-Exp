@@ -299,6 +299,10 @@ check(bool(form_body), "handleForm not found")
 check(bool(config_body), "handleConfig not found")
 check(bool(portal_body), "handlePortalPage not found")
 check(bool(redirect_body), "sendPortalRedirect not found")
+check(
+    "message.trim()" not in form_body,
+    "form messages still strip leading/trailing spaces",
+)
 
 for name, body in (
     ("handleRoot", root_body),
