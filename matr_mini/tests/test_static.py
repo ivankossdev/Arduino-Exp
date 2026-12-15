@@ -32,6 +32,9 @@ config_h = read("config.h")
 config_cpp = read("config.cpp")
 page_cpp = read("page.cpp")
 ino = read("matr_mini.ino")
+storage_cpp = read("storage.cpp")
+mem_h = read("MemHandler.h")
+mem_cpp = read("MemHandler.cpp")
 
 # --- Font tables -----------------------------------------------------------
 
@@ -322,6 +325,30 @@ check(
     "protected routes are not registered",
 )
 check("RunString" not in ino and "12345678" not in ino, "old hardcoded AP credentials remain")
+
+# --- LittleFS safety and EEPROM removal ------------------------------------
+
+check(
+    "setAutoFormat(false)" in storage_cpp,
+    "LittleFS auto-format is not disabled",
+)
+check(
+    'command == "format"' in storage_cpp,
+    "LittleFS manual format command is missing",
+)
+check(
+    "storageBegin();" in ino and "config.begin();" in ino
+    and ino.index("storageBegin();") < ino.index("config.begin();"),
+    "safe LittleFS mount is not run before config initialization",
+)
+check(
+    "EEPROM" not in mem_h and "EEPROM" not in mem_cpp,
+    "EEPROM dependency remains in MemHandler",
+)
+check(
+    "migrateFromEeprom" not in mem_h and "migrateFromEeprom" not in mem_cpp,
+    "EEPROM migration code remains in MemHandler",
+)
 
 if errors:
     print("FAILED:")

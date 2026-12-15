@@ -1,6 +1,5 @@
 #include "MemHandler.h"
 #include <LittleFS.h>
-#include <EEPROM.h>
 
 namespace {
 constexpr char kMessagePath[] = "/message.txt";
@@ -25,9 +24,6 @@ bool Memory::begin() {
   mounted = true;
   if (LittleFS.exists(kTempPath)) {
     LittleFS.remove(kTempPath);
-  }
-  if (!LittleFS.exists(kMessagePath) && !LittleFS.exists(kBackupPath)) {
-    migrateFromEeprom();
   }
   load();
   return true;
@@ -105,38 +101,6 @@ bool Memory::writeMessage(const char *text, size_t length) {
     return false;
   }
 
-  return true;
-}
-
-bool Memory::migrateFromEeprom() {
-  EEPROM.begin(kCapacity);
-
-  char legacy[kCapacity];
-  size_t length = 0;
-  for (; length < kMaxLength; length++) {
-    const char c = static_cast<char>(EEPROM.read(static_cast<int>(length)));
-    if (c == '\0' || c == static_cast<char>(0xFF)) {
-      break;
-    }
-    legacy[length] = c;
-  }
-
-  if (length == 0) {
-    EEPROM.end();
-    return false;
-  }
-
-  legacy[length] = '\0';
-  if (!writeMessage(legacy, length)) {
-    Serial.println("EEPROM migration failed");
-    EEPROM.end();
-    return false;
-  }
-
-  EEPROM.write(0, 0);
-  EEPROM.commit();
-  EEPROM.end();
-  Serial.println("message migrated from EEPROM");
   return true;
 }
 

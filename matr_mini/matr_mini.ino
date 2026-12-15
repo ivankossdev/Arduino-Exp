@@ -1,6 +1,7 @@
 #include "config.h"
 #include "display.h"
 #include "page.h"
+#include "storage.h"
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
 #include <ESP8266mDNS.h>
@@ -630,6 +631,7 @@ void setup() {
   Serial.begin(115200);
   Serial.println();
 
+  storageBegin();
   const bool configReady = config.begin();
   const bool storageReady = matr.begin();
 

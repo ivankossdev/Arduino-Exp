@@ -24,7 +24,6 @@ private:
   void load();
   bool loadFrom(const char *path);
   bool writeMessage(const char *text, size_t length);
-  bool migrateFromEeprom();
 
   char buffer[kCapacity] = {0};
   char serialLine[kMaxLength + 1] = {0};
