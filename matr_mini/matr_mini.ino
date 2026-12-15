@@ -5,7 +5,6 @@
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
 #include <ESP8266mDNS.h>
-#include <ArduinoOTA.h>
 #include <DNSServer.h>
 #include <IPAddress.h>
 
@@ -625,9 +624,6 @@ void handleConfig() {
   String adminPassword = server.hasArg("admin_password") ? server.arg("admin_password") : String();
   String adminPasswordConfirm =
       server.hasArg("admin_password_confirm") ? server.arg("admin_password_confirm") : String();
-  String otaPassword = server.hasArg("ota_password") ? server.arg("ota_password") : String();
-  String otaPasswordConfirm =
-      server.hasArg("ota_password_confirm") ? server.arg("ota_password_confirm") : String();
   String staSsid = server.hasArg("sta_ssid") ? server.arg("sta_ssid") : String();
   String staPassword = server.hasArg("sta_password") ? server.arg("sta_password") : String();
   String staPasswordConfirm =
@@ -656,9 +652,6 @@ void handleConfig() {
   } else if ((adminPassword.length() > 0 || adminPasswordConfirm.length() > 0) &&
              adminPassword != adminPasswordConfirm) {
     error = "Пароли администратора не совпадают";
-  } else if ((otaPassword.length() > 0 || otaPasswordConfirm.length() > 0) &&
-             otaPassword != otaPasswordConfirm) {
-    error = "Пароли OTA не совпадают";
   } else if (!staOpen &&
              (staPassword.length() > 0 || staPasswordConfirm.length() > 0) &&
              staPassword != staPasswordConfirm) {
@@ -670,7 +663,6 @@ void handleConfig() {
                  apPassword,
                  channel,
                  adminPassword,
-                 otaPassword,
                  staSsid,
                  staPassword,
                  staOpen,
@@ -748,8 +740,6 @@ void setup() {
   Serial.print(kAdminUser);
   Serial.print(" / ");
   Serial.println(config.adminPassword());
-  Serial.print("OTA password: ");
-  Serial.println(config.otaPassword());
   Serial.print("Web UI: http://");
   Serial.println(config.ip());
   Serial.print("mDNS: http://");
@@ -826,16 +816,12 @@ void setup() {
   server.begin();
   Serial.println("HTTP server started");
 
-  ArduinoOTA.setHostname(config.hostname());
-  ArduinoOTA.setPassword(config.otaPassword());
-  ArduinoOTA.onStart([]() { Serial.println("OTA: start"); });
-  ArduinoOTA.onEnd([]() { Serial.println("OTA: done"); });
-  ArduinoOTA.onError([](ota_error_t error) {
-    Serial.printf("OTA: error %u\n", static_cast<unsigned int>(error));
-  });
-  ArduinoOTA.begin();
-  MDNS.addService("http", "tcp", 80);
-  Serial.println("OTA and mDNS started");
+  if (!MDNS.begin(config.hostname())) {
+    Serial.println("mDNS start failed");
+  } else {
+    MDNS.addService("http", "tcp", 80);
+    Serial.println("mDNS started");
+  }
 
   matr.setScore(100);
 }
@@ -859,7 +845,7 @@ void loop() {
 
   dnsServer.processNextRequest();
   server.handleClient();
-  ArduinoOTA.handle();
+  MDNS.update();
   matr.pollSerial();
   matr.scrollLeftString();
 }

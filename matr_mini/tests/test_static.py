@@ -183,19 +183,17 @@ load_part = config_cpp.split("bool Config::loadFile")[1].split(
 read_keys = set(re.findall(r'key == "([a-z_]+)"', load_part))
 
 check(written_keys == read_keys, "config keys written and read differ")
-check("ota_pass" in written_keys, "ota_pass is not persisted")
+check("ota_pass" not in written_keys, "legacy OTA password is still persisted")
 check("channel" in written_keys, "channel is not persisted")
 check(
     {"sta_ssid", "sta_pass"} <= written_keys,
     "STA credentials are not persisted",
 )
+check("ArduinoOTA" not in ino, "ArduinoOTA is still referenced")
+check("otaPassword()" not in config_h, "OTA password accessor remains")
 check(
-    "otaPassword()" in config_h and "otaPassword()" in ino,
-    "OTA password accessor is missing",
-)
-check(
-    "ArduinoOTA.setPassword(config.otaPassword())" in ino,
-    "ArduinoOTA does not use the separate OTA password",
+    "MDNS.begin(config.hostname())" in ino and "MDNS.update();" in ino,
+    "mDNS initialization is missing after OTA removal",
 )
 
 # --- HTML forms and handlers ----------------------------------------------
@@ -223,8 +221,6 @@ if index_match and config_match:
         "channel",
         "admin_password",
         "admin_password_confirm",
-        "ota_password",
-        "ota_password_confirm",
         "sta_ssid",
         "sta_password",
         "sta_password_confirm",

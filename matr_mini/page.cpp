@@ -398,7 +398,7 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
 <body>
     <div class="box">
         <h2>Настройки устройства</h2>
-        <p class="note">Логин веб-интерфейса: <strong>admin</strong>. OTA использует отдельный пароль.</p>
+        <p class="note">Логин веб-интерфейса: <strong>admin</strong>.</p>
         {{RECOVERY_NOTICE}}
         <form method="post" action="/config">
             <input type="hidden" name="csrf" value="{{CSRF}}">
@@ -417,11 +417,6 @@ const char PAGE_CONFIG_HTML[] PROGMEM = R"==(
             <input type="password" id="admin_password" name="admin_password" autocomplete="new-password" minlength="8" maxlength="63">
             <label for="admin_password_confirm">Повторите пароль администратора (пусто — не менять)</label>
             <input type="password" id="admin_password_confirm" name="admin_password_confirm" autocomplete="new-password" minlength="8" maxlength="63">
-
-            <label for="ota_password">Новый пароль OTA (пусто — не менять)</label>
-            <input type="password" id="ota_password" name="ota_password" autocomplete="new-password" minlength="8" maxlength="63">
-            <label for="ota_password_confirm">Повторите пароль OTA (пусто — не менять)</label>
-            <input type="password" id="ota_password_confirm" name="ota_password_confirm" autocomplete="new-password" minlength="8" maxlength="63">
 
             <label for="sta_ssid">SSID домашней Wi-Fi (пусто — STA выключен)</label>
             <input type="text" id="sta_ssid" name="sta_ssid" value="{{STASSID}}" maxlength="32">

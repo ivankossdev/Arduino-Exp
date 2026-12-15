@@ -9,7 +9,6 @@ public:
   const char *apPassword() const { return values.apPassword; }
   const char *channel() const { return values.channel; }
   const char *adminPassword() const { return values.adminPassword; }
-  const char *otaPassword() const { return values.otaPassword; }
   const char *staSsid() const { return values.staSsid; }
   const char *staPassword() const { return values.staPassword; }
   const char *hostname() const { return values.hostname; }
@@ -21,7 +20,6 @@ public:
              const String &apPassword,
              const String &channel,
              const String &adminPassword,
-             const String &otaPassword,
              const String &staSsid,
              const String &staPassword,
              bool staOpen,
@@ -38,7 +36,6 @@ private:
     char apPassword[64];
     char channel[4];
     char adminPassword[64];
-    char otaPassword[64];
     char staSsid[33];
     char staPassword[64];
     char hostname[33];

@@ -82,7 +82,6 @@ bool Config::apply(const String &ssid,
                    const String &apPassword,
                    const String &channel,
                    const String &adminPassword,
-                   const String &otaPassword,
                    const String &staSsid,
                    const String &staPassword,
                    bool staOpen,
@@ -131,14 +130,6 @@ bool Config::apply(const String &ssid,
       return false;
     }
     copy(candidate.adminPassword, sizeof(candidate.adminPassword), adminPassword);
-  }
-
-  if (otaPassword.length() > 0) {
-    if (!validPassword(otaPassword)) {
-      error = "Пароль OTA: 8–63 печатных ASCII-символа без пробелов";
-      return false;
-    }
-    copy(candidate.otaPassword, sizeof(candidate.otaPassword), otaPassword);
   }
 
   if (staProvided) {
@@ -233,13 +224,6 @@ void Config::defaults(Values &v) {
   if (strcmp(v.apPassword, v.adminPassword) == 0) {
     generatePassword(v.adminPassword, kPasswordLength);
   }
-  for (int attempt = 0; attempt < 5; attempt++) {
-    generatePassword(v.otaPassword, kPasswordLength);
-    if (strcmp(v.otaPassword, v.apPassword) != 0 &&
-        strcmp(v.otaPassword, v.adminPassword) != 0) {
-      break;
-    }
-  }
   snprintf(v.ip, sizeof(v.ip), "192.168.0.100");
   snprintf(v.gateway, sizeof(v.gateway), "192.168.0.100");
   snprintf(v.subnet, sizeof(v.subnet), "255.255.255.0");
@@ -258,7 +242,6 @@ bool Config::loadFile(Values &v, const char *path) {
   bool seenApPassword = false;
   bool seenChannel = false;
   bool seenAdminPassword = false;
-  bool seenOtaPassword = false;
   bool seenStaSsid = false;
   bool seenStaPassword = false;
   bool seenHostname = false;
@@ -311,11 +294,6 @@ bool Config::loadFile(Values &v, const char *path) {
         copy(v.adminPassword, sizeof(v.adminPassword), value);
         seenAdminPassword = true;
       }
-    } else if (key == "ota_pass") {
-      if (validPassword(value)) {
-        copy(v.otaPassword, sizeof(v.otaPassword), value);
-        seenOtaPassword = true;
-      }
     } else if (key == "sta_ssid") {
       if (value.length() == 0 || validSsid(value)) {
         copy(v.staSsid, sizeof(v.staSsid), value);
@@ -354,7 +332,7 @@ bool Config::loadFile(Values &v, const char *path) {
   }
 
   return seenSsid && seenApPassword && seenChannel && seenAdminPassword &&
-         seenOtaPassword && seenStaSsid && seenStaPassword &&
+         seenStaSsid && seenStaPassword &&
          seenHostname && seenIp && seenGateway && seenSubnet;
 }
 
@@ -372,9 +350,6 @@ bool Config::writeFile(const Values &v) {
   content += '\n';
   content += "admin_pass=";
   content += v.adminPassword;
-  content += '\n';
-  content += "ota_pass=";
-  content += v.otaPassword;
   content += '\n';
   content += "sta_ssid=";
   content += v.staSsid;
