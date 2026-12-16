@@ -2,14 +2,12 @@
 #include <M5Unified.h>
 #include "Wall.h"
 
-class Wall;
-
 class MovableBox {
 public:
-  int16_t x, y;
+  float x, y;            // позиция в пикселях; float нужен для субпиксельной точности
   int16_t w, h;
-  float vx, vy;          // скорость теперь float для точности
-  int16_t prevX, prevY;  // старые координаты для очистки
+  float vx, vy;
+  float prevX, prevY;    // позиция до шага физики (для очистки и коллизий)
 
   MovableBox(int16_t _x, int16_t _y, int16_t _w, int16_t _h);
 
