@@ -2,7 +2,8 @@
 #include <cmath>
 
 MovableBox::MovableBox(int16_t _x, int16_t _y, int16_t _w, int16_t _h)
-  : x(_x), y(_y), w(_w), h(_h), vx(0), vy(0), prevX(_x), prevY(_y) {
+  : x(_x), y(_y), w(_w), h(_h), vx(0), vy(0), prevX(_x), prevY(_y),
+    lastDrawX(_x), lastDrawY(_y) {
 }
 
 void MovableBox::update() {
@@ -23,6 +24,106 @@ static int16_t toPixel(float value) {
   return static_cast<int16_t>(lroundf(value));
 }
 
+void MovableBox::resolveScreenBounds(int16_t screenW, int16_t screenH,
+                                     float bounceFactor) {
+  if (x < 0) {
+    x = 0;
+    if (vx < 0) vx = -vx * bounceFactor;
+  }
+  if (x + w > screenW) {
+    x = screenW - w;
+    if (vx > 0) vx = -vx * bounceFactor;
+  }
+  if (y < 0) {
+    y = 0;
+    if (vy < 0) vy = -vy * bounceFactor;
+  }
+  if (y + h > screenH) {
+    y = screenH - h;
+    if (vy > 0) vy = -vy * bounceFactor;
+  }
+}
+
+void MovableBox::resolveWallOverlap(const Wall& wall, int16_t screenW,
+                                    int16_t screenH, float bounceFactor) {
+  enum Side { SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM };
+
+  bool found = false;
+  float bestDistance = 0.0f;
+  Side bestSide = SIDE_LEFT;
+
+  float distance = (x + w) - wall.x;
+  if (wall.x - w >= 0) {
+    found = true;
+    bestDistance = distance;
+    bestSide = SIDE_LEFT;
+  }
+
+  distance = (wall.x + wall.w) - x;
+  if (wall.x + wall.w + w <= screenW && (!found || distance < bestDistance)) {
+    found = true;
+    bestDistance = distance;
+    bestSide = SIDE_RIGHT;
+  }
+
+  distance = (y + h) - wall.y;
+  if (wall.y - h >= 0 && (!found || distance < bestDistance)) {
+    found = true;
+    bestDistance = distance;
+    bestSide = SIDE_TOP;
+  }
+
+  distance = (wall.y + wall.h) - y;
+  if (wall.y + wall.h + h <= screenH && (!found || distance < bestDistance)) {
+    found = true;
+    bestDistance = distance;
+    bestSide = SIDE_BOTTOM;
+  }
+
+  if (!found) {
+    // Стороны, остающейся внутри экрана, нет — берём минимальный выход.
+    bestDistance = (x + w) - wall.x;
+    bestSide = SIDE_LEFT;
+
+    distance = (wall.x + wall.w) - x;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestSide = SIDE_RIGHT;
+    }
+
+    distance = (y + h) - wall.y;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestSide = SIDE_TOP;
+    }
+
+    distance = (wall.y + wall.h) - y;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestSide = SIDE_BOTTOM;
+    }
+  }
+
+  switch (bestSide) {
+    case SIDE_LEFT:
+      x = wall.x - w;
+      if (vx > 0) vx = -vx * bounceFactor;
+      break;
+    case SIDE_RIGHT:
+      x = wall.x + wall.w;
+      if (vx < 0) vx = -vx * bounceFactor;
+      break;
+    case SIDE_TOP:
+      y = wall.y - h;
+      if (vy > 0) vy = -vy * bounceFactor;
+      break;
+    case SIDE_BOTTOM:
+      y = wall.y + wall.h;
+      if (vy < 0) vy = -vy * bounceFactor;
+      break;
+  }
+}
+
 void MovableBox::bounceEdges(int16_t screenW, int16_t screenH,
                              const Wall* walls, int wallCount,
                              float bounceFactor) {
@@ -41,22 +142,8 @@ void MovableBox::bounceEdges(int16_t screenW, int16_t screenH,
 
     if (!hitLeft && !hitRight && !hitTop && !hitBottom) {
       // Коробка уже перекрывает стену (не пересекала её за этот шаг).
-      // Выталкиваем по минимальному перекрытию.
-      const float depthLeft = (x + w) - wall.x;
-      const float depthRight = (wall.x + wall.w) - x;
-      const float depthTop = (y + h) - wall.y;
-      const float depthBottom = (wall.y + wall.h) - y;
-
-      if (depthLeft <= depthRight) {
-        hitLeft = true;
-      } else {
-        hitRight = true;
-      }
-      if (depthTop <= depthBottom) {
-        hitTop = true;
-      } else {
-        hitBottom = true;
-      }
+      resolveWallOverlap(wall, screenW, screenH, bounceFactor);
+      continue;
     }
 
     bool hitX = hitLeft || hitRight;
@@ -96,30 +183,29 @@ void MovableBox::bounceEdges(int16_t screenW, int16_t screenH,
   }
 
   // Отскок от границ экрана
-  if (x < 0) {
-    x = 0;
-    if (vx < 0) vx = -vx * bounceFactor;
-  }
-  if (x + w > screenW) {
-    x = screenW - w;
-    if (vx > 0) vx = -vx * bounceFactor;
-  }
-  if (y < 0) {
-    y = 0;
-    if (vy < 0) vy = -vy * bounceFactor;
-  }
-  if (y + h > screenH) {
-    y = screenH - h;
-    if (vy > 0) vy = -vy * bounceFactor;
+  resolveScreenBounds(screenW, screenH, bounceFactor);
+
+  // Прижатие к экрану могло снова завести коробку в стену — проверяем
+  // перекрытия повторно и выбираем сторону, остающуюся внутри экрана.
+  for (int pass = 0; pass < 3; ++pass) {
+    bool overlapped = false;
+    for (int i = 0; i < wallCount; ++i) {
+      const Wall& wall = walls[i];
+      if (!rectIntersect(x, y, w, h, wall.x, wall.y, wall.w, wall.h)) {
+        continue;
+      }
+      resolveWallOverlap(wall, screenW, screenH, bounceFactor);
+      overlapped = true;
+    }
+    if (!overlapped) {
+      break;
+    }
   }
 }
 
 void MovableBox::clear(M5GFX &lcd, uint16_t bgColor) {
-  const int16_t px = toPixel(prevX);
-  const int16_t py = toPixel(prevY);
-
-  lcd.drawRect(px, py, w, h, bgColor);
-  lcd.fillRect(px + 1, py + 1, w - 2, h - 2, bgColor);
+  lcd.drawRect(lastDrawX, lastDrawY, w, h, bgColor);
+  lcd.fillRect(lastDrawX + 1, lastDrawY + 1, w - 2, h - 2, bgColor);
 }
 
 void MovableBox::draw(M5GFX &lcd, uint16_t outlineColor, uint16_t fillColor) {
@@ -128,4 +214,7 @@ void MovableBox::draw(M5GFX &lcd, uint16_t outlineColor, uint16_t fillColor) {
 
   lcd.drawRect(px, py, w, h, outlineColor);
   lcd.fillRect(px + 1, py + 1, w - 2, h - 2, fillColor);
+
+  lastDrawX = px;
+  lastDrawY = py;
 }

@@ -40,12 +40,37 @@ const float MAX_SPEED = 8.0f;           // px за шаг физики
 
 float accelFilteredX = 0;
 float accelFilteredY = 0;
+float accelNeutralX = 0;
+float accelNeutralY = 0;
 
 float applyDeadzone(float value, float deadzone) {
   if (fabsf(value) <= deadzone) {
     return 0;
   }
   return (value > 0) ? (value - deadzone) : (value + deadzone);
+}
+
+void calibrateAccel() {
+  const int samples = 64;
+  const unsigned long sampleDelayMs = 5;
+
+  float sumX = 0;
+  float sumY = 0;
+
+  for (int i = 0; i < samples; ++i) {
+    float ax, ay, az;
+    M5.Imu.getAccelData(&ax, &ay, &az);
+    sumX += ax;
+    sumY += ay;
+    delay(sampleDelayMs);
+  }
+
+  accelNeutralX = sumX / samples;
+  accelNeutralY = sumY / samples;
+
+  // Фильтр стартует с нейтрального положения, чтобы не было рывка.
+  accelFilteredX = accelNeutralX;
+  accelFilteredY = accelNeutralY;
 }
 
 void physicsStep() {
@@ -57,10 +82,11 @@ void physicsStep() {
   accelFilteredY += (ay - accelFilteredY) * ACCEL_FILTER_ALPHA;
 
   // setRotation(3): экранная ось X направлена вдоль +Y IMU,
-  // экранная ось Y — вдоль +X IMU. Коробка катится в сторону наклона,
-  // поэтому компоненты гравитации берём с обратным знаком.
-  float tiltX = -accelFilteredY;
-  float tiltY = -accelFilteredX;
+  // экранная ось Y — вдоль +X IMU. Считаем отклонение от нейтрали,
+  // откалиброванной при запуске, поэтому коробка стоит в рабочей позе
+  // и катится в сторону дополнительного наклона.
+  float tiltX = accelNeutralY - accelFilteredY;
+  float tiltY = accelNeutralX - accelFilteredX;
 
   tiltX = applyDeadzone(tiltX, TILT_DEADZONE_G);
   tiltY = applyDeadzone(tiltY, TILT_DEADZONE_G);
@@ -99,6 +125,17 @@ void setup()
 
   SCREEN_W = M5.Lcd.width();
   SCREEN_H = M5.Lcd.height();
+
+  // Калибровка нейтрального положения: устройство должно быть неподвижно
+  // в той позе, в которой предполагается играть.
+  M5.Lcd.fillScreen(BG_COLOR);
+  M5.Lcd.setTextSize(1);
+  M5.Lcd.setTextColor(TFT_WHITE);
+  M5.Lcd.setCursor(0, 0);
+  M5.Lcd.println("Tilt calibration");
+  M5.Lcd.println("Keep still in working pose");
+  delay(300);
+  calibrateAccel();
 
   M5.Lcd.fillScreen(BG_COLOR);
 
