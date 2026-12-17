@@ -42,8 +42,6 @@ static void resolveAllCollisions() {
 void Logic_1() {
   for (int i = 0; i < shapeCount; ++i) {
     shapes[i].isColliding = false;
-    shapes[i].prevX = shapes[i].xPos;
-    shapes[i].prevY = shapes[i].yPos;
   }
 
   // Сначала сдвигаем все фигуры, затем разрешаем столкновения уже
@@ -132,7 +130,7 @@ void drawFrame() {
   drawShape.startFrame();
 
   for (int i = 0; i < wallCount; ++i) {
-    drawShape.drawRect(walls[i].x, walls[i].y, walls[i].w, walls[i].h, TFT_WHITE);
+    drawShape.fillRect(walls[i].x, walls[i].y, walls[i].w, walls[i].h, TFT_WHITE);
   }
 
   for (int i = 0; i < shapeCount; ++i) {

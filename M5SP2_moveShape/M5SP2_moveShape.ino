@@ -54,8 +54,6 @@ void placeShapeRandomly(Shape& shape, int index) {
     if (overlapsWall(x, y, shape.sizeShape)) continue;
     if (overlapsOtherShape(x, y, shape.sizeShape, index)) continue;
 
-    shape.prevX = shape.xPos;
-    shape.prevY = shape.yPos;
     shape.xPos = x;
     shape.yPos = y;
     shape.isColliding = false;
@@ -79,7 +77,9 @@ void loop() {
   if (currentTime - previousDrawTime >= FRAME_DELAY_MS) {
     Logic_1();
     drawFrame();
-    previousDrawTime = currentTime;
+    // Сохраняем фазу, чтобы не накапливать дрейф FPS; после долгой
+    // паузы не устраиваем серию догоняющих кадров.
+    previousDrawTime = currentTime - (currentTime - previousDrawTime) % FRAME_DELAY_MS;
   }
 
   // Кнопка A — перезапуск позиций

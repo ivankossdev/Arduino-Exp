@@ -1,5 +1,5 @@
-#ifndef _WALL_H
-#define _WALL_H
+#ifndef WALL_H
+#define WALL_H
 
 #include <Arduino.h>
 
