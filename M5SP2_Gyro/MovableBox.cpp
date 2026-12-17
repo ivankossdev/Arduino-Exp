@@ -207,11 +207,11 @@ void MovableBox::bounceEdges(int16_t screenW, int16_t screenH,
   }
 }
 
-void MovableBox::clear(M5GFX &lcd, uint16_t bgColor) {
+void MovableBox::clear(LovyanGFX &lcd, uint16_t bgColor) {
   lcd.fillRect(lastDrawX, lastDrawY, w, h, bgColor);
 }
 
-void MovableBox::draw(M5GFX &lcd, uint16_t outlineColor, uint16_t fillColor) {
+void MovableBox::draw(LovyanGFX &lcd, uint16_t outlineColor, uint16_t fillColor) {
   const int16_t px = toPixel(x);
   const int16_t py = toPixel(y);
 

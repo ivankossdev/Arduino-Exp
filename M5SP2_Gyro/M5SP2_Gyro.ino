@@ -15,6 +15,9 @@ const uint16_t WALL_COLOR = TFT_RED;
 
 MovableBox box(50, 50, 20, 20);
 
+M5Canvas canvas(&M5.Lcd);
+bool useCanvas = false;
+
 Wall walls[] = {
   Wall(0, 40, 80, 10),
   Wall(120, 40, 10, 40),
@@ -140,6 +143,20 @@ void physicsStep() {
   box.bounceEdges(SCREEN_W, SCREEN_H, walls, WALL_COUNT, BOUNCE_FACTOR);
 }
 
+void renderFrame() {
+  if (useCanvas) {
+    canvas.fillSprite(BG_COLOR);
+    for (int i = 0; i < WALL_COUNT; ++i) {
+      walls[i].draw(canvas, WALL_COLOR);
+    }
+    box.draw(canvas, BOX_OUTLINE, BOX_FILL);
+    canvas.pushSprite(0, 0);
+  } else {
+    box.clear(M5.Lcd, BG_COLOR);
+    box.draw(M5.Lcd, BOX_OUTLINE, BOX_FILL);
+  }
+}
+
 void setup() 
 {
   M5.begin();
@@ -175,13 +192,28 @@ void setup()
   delay(300);
   calibrateAccel();
 
-  M5.Lcd.fillScreen(BG_COLOR);
-
-  for (int i = 0; i < WALL_COUNT; ++i) {
-    walls[i].draw(M5.Lcd, WALL_COLOR);
+  // Полноэкранный буфер: кадр собирается в памяти и выводится одним blit.
+  canvas.setColorDepth(16);
+  useCanvas = canvas.createSprite(SCREEN_W, SCREEN_H) != nullptr;
+  if (!useCanvas) {
+    canvas.setPsram(false);
+    useCanvas = canvas.createSprite(SCREEN_W, SCREEN_H) != nullptr;
   }
 
-  box.draw(M5.Lcd, BOX_OUTLINE, BOX_FILL);
+#if DEBUG_SERIAL
+  Serial.printf("canvas buffer: %s\n",
+                useCanvas ? "ok" : "failed, using direct drawing");
+#endif
+
+  if (useCanvas) {
+    renderFrame();
+  } else {
+    M5.Lcd.fillScreen(BG_COLOR);
+    for (int i = 0; i < WALL_COUNT; ++i) {
+      walls[i].draw(M5.Lcd, WALL_COLOR);
+    }
+    box.draw(M5.Lcd, BOX_OUTLINE, BOX_FILL);
+  }
 
   lastPhysicsMs = millis();
 
@@ -207,10 +239,8 @@ void loop() {
     lastPhysicsMs = now;
   }
 
-  // Отрисовка только при изменении округлённой позиции. Иначе в покое
-  // коробка каждый кадр стиралась бы и рисовалась на том же месте.
+  // Отрисовка только при изменении округлённой позиции.
   if (box.needsRedraw()) {
-    box.clear(M5.Lcd, BG_COLOR);
-    box.draw(M5.Lcd, BOX_OUTLINE, BOX_FILL);
+    renderFrame();
   }
 }

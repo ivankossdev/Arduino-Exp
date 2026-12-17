@@ -15,8 +15,8 @@ public:
   void update();
   void bounceEdges(int16_t screenW, int16_t screenH, const Wall* walls, int wallCount, float bounceFactor);
 
-  void clear(M5GFX &lcd, uint16_t bgColor);
-  void draw(M5GFX &lcd, uint16_t outlineColor, uint16_t fillColor);
+  void clear(LovyanGFX &lcd, uint16_t bgColor);
+  void draw(LovyanGFX &lcd, uint16_t outlineColor, uint16_t fillColor);
   bool needsRedraw() const;
 
 private:
