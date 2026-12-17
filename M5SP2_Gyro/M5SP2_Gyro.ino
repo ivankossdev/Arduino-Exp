@@ -2,6 +2,9 @@
 #include "MovableBox.h"
 #include "Wall.h"
 
+// 1 — выводить данные IMU, наклон и скорость в Serial (115200).
+#define DEBUG_SERIAL 0
+
 int16_t SCREEN_W;
 int16_t SCREEN_H;
 
@@ -56,49 +59,80 @@ void calibrateAccel() {
 
   float sumX = 0;
   float sumY = 0;
+  int validSamples = 0;
 
   for (int i = 0; i < samples; ++i) {
     float ax, ay, az;
-    M5.Imu.getAccelData(&ax, &ay, &az);
-    sumX += ax;
-    sumY += ay;
+    if (M5.Imu.getAccelData(&ax, &ay, &az)) {
+      sumX += ax;
+      sumY += ay;
+      ++validSamples;
+    }
     delay(sampleDelayMs);
   }
 
-  accelNeutralX = sumX / samples;
-  accelNeutralY = sumY / samples;
+  if (validSamples > 0) {
+    accelNeutralX = sumX / validSamples;
+    accelNeutralY = sumY / validSamples;
+  } else {
+    accelNeutralX = 0;
+    accelNeutralY = 0;
+  }
 
   // Фильтр стартует с нейтрального положения, чтобы не было рывка.
   accelFilteredX = accelNeutralX;
   accelFilteredY = accelNeutralY;
+
+#if DEBUG_SERIAL
+  Serial.printf("neutral accel = (%.3f, %.3f), valid samples = %d\n",
+                accelNeutralX, accelNeutralY, validSamples);
+#endif
 }
 
 void physicsStep() {
-  float ax, ay, az;
-  M5.Imu.getAccelData(&ax, &ay, &az);
+  float ax = 0;
+  float ay = 0;
+  float az = 0;
+  const bool imuOk = M5.Imu.getAccelData(&ax, &ay, &az);
 
-  // Сглаживание показаний акселерометра.
-  accelFilteredX += (ax - accelFilteredX) * ACCEL_FILTER_ALPHA;
-  accelFilteredY += (ay - accelFilteredY) * ACCEL_FILTER_ALPHA;
+  float tiltX = 0;
+  float tiltY = 0;
+  float targetVx = 0;
+  float targetVy = 0;
 
-  // setRotation(3): экранная ось X направлена вдоль +Y IMU,
-  // экранная ось Y — вдоль +X IMU. Считаем отклонение от нейтрали,
-  // откалиброванной при запуске, поэтому коробка стоит в рабочей позе
-  // и катится в сторону дополнительного наклона.
-  float tiltX = accelNeutralY - accelFilteredY;
-  float tiltY = accelNeutralX - accelFilteredX;
+  if (imuOk) {
+    // Сглаживание показаний акселерометра.
+    accelFilteredX += (ax - accelFilteredX) * ACCEL_FILTER_ALPHA;
+    accelFilteredY += (ay - accelFilteredY) * ACCEL_FILTER_ALPHA;
 
-  tiltX = applyDeadzone(tiltX, TILT_DEADZONE_G);
-  tiltY = applyDeadzone(tiltY, TILT_DEADZONE_G);
+    // setRotation(3): экранная ось X направлена вдоль +Y IMU,
+    // экранная ось Y — вдоль +X IMU. Считаем отклонение от нейтрали,
+    // откалиброванной при запуске, поэтому коробка стоит в рабочей позе
+    // и катится в сторону дополнительного наклона.
+    tiltX = accelNeutralY - accelFilteredY;
+    tiltY = accelNeutralX - accelFilteredX;
 
-  // Целевая скорость прямо пропорциональна наклону.
-  float targetVx = tiltX * TILT_TO_SPEED;
-  float targetVy = tiltY * TILT_TO_SPEED;
+    tiltX = applyDeadzone(tiltX, TILT_DEADZONE_G);
+    tiltY = applyDeadzone(tiltY, TILT_DEADZONE_G);
 
-  if (targetVx > MAX_SPEED) targetVx = MAX_SPEED;
-  if (targetVx < -MAX_SPEED) targetVx = -MAX_SPEED;
-  if (targetVy > MAX_SPEED) targetVy = MAX_SPEED;
-  if (targetVy < -MAX_SPEED) targetVy = -MAX_SPEED;
+    // Целевая скорость прямо пропорциональна наклону.
+    targetVx = tiltX * TILT_TO_SPEED;
+    targetVy = tiltY * TILT_TO_SPEED;
+
+    if (targetVx > MAX_SPEED) targetVx = MAX_SPEED;
+    if (targetVx < -MAX_SPEED) targetVx = -MAX_SPEED;
+    if (targetVy > MAX_SPEED) targetVy = MAX_SPEED;
+    if (targetVy < -MAX_SPEED) targetVy = -MAX_SPEED;
+  }
+  // Если чтение IMU не удалось, целевая скорость остаётся нулевой:
+  // коробка плавно остановится, а не поедет по устаревшим данным.
+
+#if DEBUG_SERIAL
+  Serial.printf("acc=(%.2f, %.2f, %.2f) tilt=(%.2f, %.2f) "
+                "target=(%.2f, %.2f) v=(%.2f, %.2f)\n",
+                ax, ay, az, tiltX, tiltY, targetVx, targetVy,
+                box.vx, box.vy);
+#endif
 
   // Плавно подводим текущую скорость к скорости, заданной наклоном.
   box.vx += (targetVx - box.vx) * VELOCITY_RESPONSE;
@@ -113,14 +147,20 @@ void setup()
   M5.begin();
   M5.Lcd.setRotation(3);
 
-  if (!M5.Imu.begin()) {
+#if DEBUG_SERIAL
+  Serial.begin(115200);
+#endif
+
+  if (!M5.Imu.isEnabled()) {
     M5.Lcd.setTextSize(0);
     M5.Lcd.setTextColor(TFT_RED);
     M5.Lcd.fillScreen(BG_COLOR);
     M5.Lcd.setCursor(0, 0);
     M5.Lcd.println("Imu not found!");
-    while (1)
-      ;
+    while (true) {
+      M5.update();
+      delay(100);
+    }
   }
 
   SCREEN_W = M5.Lcd.width();
@@ -145,14 +185,14 @@ void setup()
 
   box.draw(M5.Lcd, BOX_OUTLINE, BOX_FILL);
 
-  // Serial.begin(115200);
-
   lastPhysicsMs = millis();
   lastDrawMs = lastPhysicsMs;
 
 }
 
 void loop() {
+  M5.update();
+
   unsigned long now = millis();
 
   // Физика (30 раз в секунду) с фиксированным шагом.
