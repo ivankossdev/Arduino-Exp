@@ -25,6 +25,80 @@ unsigned long lastDrawMs = 0;
 
 const unsigned long physicsInterval = 33;  // ~30 FPS для физики
 const unsigned long drawInterval = 16;     // ~60 FPS для отрисовки
+const int MAX_PHYSICS_STEPS_PER_LOOP = 4;
+
+// Управление коробкой
+const float GYRO_FILTER_ALPHA = 0.25f;  // сглаживание показаний гироскопа
+const float GYRO_DEADZONE_DPS = 5.0f;   // °/с, ниже считаем покоем
+const float GYRO_FACTOR = 0.0022f;      // ускорение, px/шаг² на °/с
+const float FRICTION = 0.90f;
+const float BOUNCE_FACTOR = 0.3f;
+const float MAX_SPEED = 5.0f;           // px за шаг физики
+
+// При FRICTION = 0.90 установившаяся скорость ≈ 0.02 * rate px/шаг:
+// максимум (5 px/шаг) достигается примерно при 250 °/с.
+
+float gyroBiasX = 0;
+float gyroBiasY = 0;
+float gyroFilteredX = 0;
+float gyroFilteredY = 0;
+
+void calibrateGyro() {
+  const int samples = 64;
+  const unsigned long sampleDelayMs = 5;
+
+  float sumX = 0;
+  float sumY = 0;
+
+  for (int i = 0; i < samples; ++i) {
+    float gx, gy, gz;
+    M5.Imu.getGyroData(&gx, &gy, &gz);
+    sumX += gx;
+    sumY += gy;
+    delay(sampleDelayMs);
+  }
+
+  gyroBiasX = sumX / samples;
+  gyroBiasY = sumY / samples;
+  gyroFilteredX = 0;
+  gyroFilteredY = 0;
+}
+
+void physicsStep() {
+  float gx, gy, gz;
+  M5.Imu.getGyroData(&gx, &gy, &gz);
+
+  // Калибровка нуля и сглаживание.
+  gyroFilteredX += (gx - gyroBiasX - gyroFilteredX) * GYRO_FILTER_ALPHA;
+  gyroFilteredY += (gy - gyroBiasY - gyroFilteredY) * GYRO_FILTER_ALPHA;
+
+  float rateX = gyroFilteredX;
+  float rateY = gyroFilteredY;
+
+  if (fabsf(rateX) < GYRO_DEADZONE_DPS) rateX = 0;
+  if (fabsf(rateY) < GYRO_DEADZONE_DPS) rateY = 0;
+
+  // Считаем ускорение из гироскопа
+  float ax = -rateX * GYRO_FACTOR; // изменил направление
+  float ay = rateY * GYRO_FACTOR;
+
+  // Интегрируем ускорение в скорость
+  box.vx += ax;
+  box.vy += ay;
+
+  // Трение (чтобы не летал вечно)
+  box.vx *= FRICTION;
+  box.vy *= FRICTION;
+
+  // Ограничение максимальной скорости
+  if (box.vx > MAX_SPEED) box.vx = MAX_SPEED;
+  if (box.vx < -MAX_SPEED) box.vx = -MAX_SPEED;
+  if (box.vy > MAX_SPEED) box.vy = MAX_SPEED;
+  if (box.vy < -MAX_SPEED) box.vy = -MAX_SPEED;
+
+  box.update();
+  box.bounceEdges(SCREEN_W, SCREEN_H, walls, WALL_COUNT, BOUNCE_FACTOR);
+}
 
 void setup() 
 {
@@ -41,6 +115,19 @@ void setup()
       ;
   }
 
+  SCREEN_W = M5.Lcd.width();
+  SCREEN_H = M5.Lcd.height();
+
+  // Калибровка нуля: устройство должно быть неподвижно.
+  M5.Lcd.fillScreen(BG_COLOR);
+  M5.Lcd.setTextSize(1);
+  M5.Lcd.setTextColor(TFT_WHITE);
+  M5.Lcd.setCursor(0, 0);
+  M5.Lcd.println("Gyro calibration");
+  M5.Lcd.println("Keep still...");
+  delay(200);
+  calibrateGyro();
+
   M5.Lcd.fillScreen(BG_COLOR);
 
   for (int i = 0; i < WALL_COUNT; ++i) {
@@ -49,57 +136,29 @@ void setup()
 
   box.draw(M5.Lcd, BOX_OUTLINE, BOX_FILL);
 
-  SCREEN_W = M5.Lcd.width();
-  SCREEN_H = M5.Lcd.height();
-
   // Serial.begin(115200);
 
-  delay(500);
+  lastPhysicsMs = millis();
+  lastDrawMs = lastPhysicsMs;
 
 }
 
 void loop() {
   unsigned long now = millis();
 
-  // Физика (30 раз в секунду)
+  // Физика (30 раз в секунду) с фиксированным шагом.
+  // lastPhysicsMs двигаем на interval, а не на now, чтобы не терять остаток времени.
+  int physicsSteps = 0;
+  while (now - lastPhysicsMs >= physicsInterval &&
+         physicsSteps < MAX_PHYSICS_STEPS_PER_LOOP) {
+    lastPhysicsMs += physicsInterval;
+    ++physicsSteps;
+    physicsStep();
+  }
+
+  // Если сильно отстали (например, цикл был заблокирован), не копим долг бесконечно.
   if (now - lastPhysicsMs >= physicsInterval) {
     lastPhysicsMs = now;
-
-    float gx, gy, gz;
-    M5.Imu.getGyroData(&gx, &gy, &gz);
-
-    const float GYRO_FACTOR = 0.05f;
-    const float DEADZONE = 1.5f;
-    const int16_t MAX_SPEED = 5;
-    const float FRICTION = 0.99f;
-    const float BOUNCE_FACTOR = 0.3f;
-
-    // Считаем ускорение из гироскопа
-    float ax = -gx * GYRO_FACTOR; // изменил направление 
-    float ay = gy * GYRO_FACTOR;
-
-    if (fabs(ax) < DEADZONE) ax = 0;
-    if (fabs(ay) < DEADZONE) ay = 0;
-
-    // Интегрируем ускорение в скорость
-    box.vx += ax;
-    box.vy += ay;
-
-    // Трение (чтобы не летал вечно)
-    box.vx *= FRICTION;
-    box.vy *= FRICTION;
-
-    // Ограничение максимальной скорости
-    if (box.vx > MAX_SPEED) box.vx = MAX_SPEED;
-    if (box.vx < -MAX_SPEED) box.vx = -MAX_SPEED;
-    if (box.vy > MAX_SPEED) box.vy = MAX_SPEED;
-    if (box.vy < -MAX_SPEED) box.vy = -MAX_SPEED;
-
-    // Serial.printf("Gyro: [ l_gx %.2f, l_gy %.2f ] [box.vx %.2f, box.vy %.2f]\n",
-    //               gx, gy, box.vx, box.vy);
-
-    box.update();
-    box.bounceEdges(SCREEN_W, SCREEN_H, walls, WALL_COUNT, BOUNCE_FACTOR);
   }
 
   // Отрисовка
