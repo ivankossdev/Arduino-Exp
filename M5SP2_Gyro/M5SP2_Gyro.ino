@@ -24,10 +24,8 @@ Wall walls[] = {
 const int WALL_COUNT = sizeof(walls) / sizeof(walls[0]);
 
 unsigned long lastPhysicsMs = 0;
-unsigned long lastDrawMs = 0;
 
 const unsigned long physicsInterval = 33;  // ~30 FPS для физики
-const unsigned long drawInterval = 16;     // ~60 FPS для отрисовки
 const int MAX_PHYSICS_STEPS_PER_LOOP = 4;
 
 // Управление коробкой наклоном
@@ -186,7 +184,6 @@ void setup()
   box.draw(M5.Lcd, BOX_OUTLINE, BOX_FILL);
 
   lastPhysicsMs = millis();
-  lastDrawMs = lastPhysicsMs;
 
 }
 
@@ -210,9 +207,9 @@ void loop() {
     lastPhysicsMs = now;
   }
 
-  // Отрисовка
-  if (now - lastDrawMs >= drawInterval) {
-    lastDrawMs = now;
+  // Отрисовка только при изменении округлённой позиции. Иначе в покое
+  // коробка каждый кадр стиралась бы и рисовалась на том же месте.
+  if (box.needsRedraw()) {
     box.clear(M5.Lcd, BG_COLOR);
     box.draw(M5.Lcd, BOX_OUTLINE, BOX_FILL);
   }

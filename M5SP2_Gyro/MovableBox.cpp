@@ -24,6 +24,10 @@ static int16_t toPixel(float value) {
   return static_cast<int16_t>(lroundf(value));
 }
 
+bool MovableBox::needsRedraw() const {
+  return toPixel(x) != lastDrawX || toPixel(y) != lastDrawY;
+}
+
 void MovableBox::resolveScreenBounds(int16_t screenW, int16_t screenH,
                                      float bounceFactor) {
   if (x < 0) {
@@ -204,8 +208,7 @@ void MovableBox::bounceEdges(int16_t screenW, int16_t screenH,
 }
 
 void MovableBox::clear(M5GFX &lcd, uint16_t bgColor) {
-  lcd.drawRect(lastDrawX, lastDrawY, w, h, bgColor);
-  lcd.fillRect(lastDrawX + 1, lastDrawY + 1, w - 2, h - 2, bgColor);
+  lcd.fillRect(lastDrawX, lastDrawY, w, h, bgColor);
 }
 
 void MovableBox::draw(M5GFX &lcd, uint16_t outlineColor, uint16_t fillColor) {

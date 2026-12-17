@@ -17,6 +17,7 @@ public:
 
   void clear(M5GFX &lcd, uint16_t bgColor);
   void draw(M5GFX &lcd, uint16_t outlineColor, uint16_t fillColor);
+  bool needsRedraw() const;
 
 private:
   void resolveScreenBounds(int16_t screenW, int16_t screenH, float bounceFactor);
