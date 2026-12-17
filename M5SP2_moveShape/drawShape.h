@@ -12,6 +12,7 @@ public:
   int width, height;
 
   DrawShape(int w, int h);
+  void begin();
   void clearScreen();
   void show();
   void drawFrame(const Shape& s);

@@ -1,9 +1,13 @@
-#include "DrawShape.h"
+#include "drawShape.h"
 
 DrawShape::DrawShape(int w, int h) {
   width = w;
   height = h;
-  M5.Lcd.setRotation(1);  // Горизонтальная ориентация
+}
+
+void DrawShape::begin() {
+  // Портретная ориентация 135x240 — совпадает с SCREEN_WIDTH/SCREEN_HEIGHT.
+  M5.Lcd.setRotation(0);
   clearScreen();
 }
 

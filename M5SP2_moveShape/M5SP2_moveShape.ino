@@ -24,6 +24,7 @@ const int FRAME_DELAY_MS = 1000 / 30;  // 30 FPS — идеальный бала
 void setup() {
   auto cfg = M5.config();
   M5.begin(cfg);
+  drawShape.begin();
 }
 
 void loop() {
