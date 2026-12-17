@@ -26,7 +26,8 @@ bool useCanvas = false;
 
 enum class GameState : uint8_t {
   Playing,
-  LevelClear
+  LevelClear,
+  Paused
 };
 
 GameState gameState = GameState::Playing;
@@ -172,6 +173,25 @@ void drawGoal(LovyanGFX &lcd) {
                Maze::GOAL_SIZE - 2, Maze::GOAL_SIZE - 2, GOAL_COLOR);
 }
 
+void drawPauseOverlay(LovyanGFX &lcd) {
+  const int16_t boxW = 128;
+  const int16_t boxH = 38;
+  const int16_t boxX = static_cast<int16_t>((SCREEN_W - boxW) / 2);
+  const int16_t boxY = static_cast<int16_t>((SCREEN_H - boxH) / 2);
+
+  lcd.fillRect(boxX, boxY, boxW, boxH, BG_COLOR);
+  lcd.drawRect(boxX, boxY, boxW, boxH, TFT_WHITE);
+
+  lcd.setTextSize(2);
+  lcd.setTextColor(TFT_WHITE, BG_COLOR);
+  lcd.setCursor(boxX + 28, boxY + 5);
+  lcd.print("PAUSED");
+
+  lcd.setTextSize(1);
+  lcd.setCursor(boxX + 37, boxY + 25);
+  lcd.print("A: RESUME");
+}
+
 void drawScene(LovyanGFX &lcd) {
   lcd.fillScreen(BG_COLOR);
 
@@ -192,6 +212,10 @@ void drawScene(LovyanGFX &lcd) {
     lcd.print("LEVEL CLEAR");
   } else {
     lcd.printf("LEVEL %d", levelNumber);
+  }
+
+  if (gameState == GameState::Paused) {
+    drawPauseOverlay(lcd);
   }
 }
 
@@ -261,6 +285,19 @@ void setup()
 void loop() {
   M5.update();
 
+  // Пауза доступна только в игровом состоянии. Во время LEVEL CLEAR
+  // нажатие игнорируется.
+  if (M5.BtnA.wasPressed()) {
+    if (gameState == GameState::Playing) {
+      gameState = GameState::Paused;
+      renderFrame();
+    } else if (gameState == GameState::Paused) {
+      gameState = GameState::Playing;
+      lastPhysicsMs = millis();
+      renderFrame();
+    }
+  }
+
   unsigned long now = millis();
 
   if (gameState == GameState::Playing) {
@@ -294,7 +331,7 @@ void loop() {
         renderFrame();
       }
     }
-  } else {
+  } else if (gameState == GameState::LevelClear) {
     if (now - levelClearStartedAt >= LEVEL_CLEAR_DELAY_MS) {
       ++levelNumber;
       generateLevel();
