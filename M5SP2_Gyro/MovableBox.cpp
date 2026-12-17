@@ -14,6 +14,17 @@ void MovableBox::update() {
   y += vy;
 }
 
+void MovableBox::reset(int16_t newX, int16_t newY) {
+  x = newX;
+  y = newY;
+  vx = 0;
+  vy = 0;
+  prevX = x;
+  prevY = y;
+  lastDrawX = newX;
+  lastDrawY = newY;
+}
+
 static bool rectIntersect(float x1, float y1, float w1, float h1,
                           float x2, float y2, float w2, float h2) {
   return !(x1 + w1 <= x2 || x2 + w2 <= x1 ||
@@ -26,6 +37,12 @@ static int16_t toPixel(float value) {
 
 bool MovableBox::needsRedraw() const {
   return toPixel(x) != lastDrawX || toPixel(y) != lastDrawY;
+}
+
+bool MovableBox::centerInRect(int16_t rx, int16_t ry, int16_t rw, int16_t rh) const {
+  const float cx = x + w * 0.5f;
+  const float cy = y + h * 0.5f;
+  return cx >= rx && cx <= rx + rw && cy >= ry && cy <= ry + rh;
 }
 
 void MovableBox::resolveScreenBounds(int16_t screenW, int16_t screenH,

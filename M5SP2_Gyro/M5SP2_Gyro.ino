@@ -1,8 +1,9 @@
 #include <M5Unified.h>
 #include "MovableBox.h"
 #include "Wall.h"
+#include "Maze.h"
 
-// 1 — выводить данные IMU, наклон и скорость в Serial (115200).
+// 1 — выводить данные IMU, уровень и скорость в Serial (115200).
 #define DEBUG_SERIAL 0
 
 int16_t SCREEN_W;
@@ -12,19 +13,25 @@ const uint16_t BG_COLOR = TFT_BLACK;
 const uint16_t BOX_OUTLINE = TFT_GREEN;
 const uint16_t BOX_FILL = TFT_CYAN;
 const uint16_t WALL_COLOR = TFT_RED;
+const uint16_t GOAL_COLOR = TFT_YELLOW;
 
-MovableBox box(50, 50, 20, 20);
+const int16_t HUD_HEIGHT = 15;
+const unsigned long LEVEL_CLEAR_DELAY_MS = 700;
+
+Maze maze;
+MovableBox box(0, 0, Maze::PLAYER_SIZE, Maze::PLAYER_SIZE);
 
 M5Canvas canvas(&M5.Lcd);
 bool useCanvas = false;
 
-Wall walls[] = {
-  Wall(0, 40, 80, 10),
-  Wall(120, 40, 10, 40),
-  // Wall(180, 20, 10, 80),
-  // Wall(80, 110, 120, 10)
+enum class GameState : uint8_t {
+  Playing,
+  LevelClear
 };
-const int WALL_COUNT = sizeof(walls) / sizeof(walls[0]);
+
+GameState gameState = GameState::Playing;
+int levelNumber = 1;
+unsigned long levelClearStartedAt = 0;
 
 unsigned long lastPhysicsMs = 0;
 
@@ -38,9 +45,6 @@ const float TILT_TO_SPEED = 16.0f;      // px/шаг скорости на 1g н
 const float VELOCITY_RESPONSE = 0.25f;  // скорость подстройки к цели за шаг
 const float BOUNCE_FACTOR = 0.3f;
 const float MAX_SPEED = 8.0f;           // px за шаг физики
-
-// Скорость прямо пропорциональна наклону: при 10° это ≈2 px/шаг,
-// при 30° — ≈7 px/шаг, максимум достигается примерно с 33°.
 
 float accelFilteredX = 0;
 float accelFilteredY = 0;
@@ -140,24 +144,67 @@ void physicsStep() {
   box.vy += (targetVy - box.vy) * VELOCITY_RESPONSE;
 
   box.update();
-  box.bounceEdges(SCREEN_W, SCREEN_H, walls, WALL_COUNT, BOUNCE_FACTOR);
+  box.bounceEdges(SCREEN_W, SCREEN_H, maze.walls, maze.wallCount, BOUNCE_FACTOR);
+}
+
+void generateLevel() {
+  const uint32_t seed = static_cast<uint32_t>(micros()) ^
+                        (static_cast<uint32_t>(levelNumber) * 2654435761u);
+  maze.generate(levelNumber, seed, HUD_HEIGHT);
+  box.reset(maze.startX, maze.startY);
+
+#if DEBUG_SERIAL
+  Serial.printf("level %d: path %d (target %d), walls %d, seed %lu\n",
+                levelNumber, maze.pathLength, maze.targetPathLength,
+                maze.wallCount, static_cast<unsigned long>(seed));
+#endif
+}
+
+bool goalReached() {
+  return box.centerInRect(maze.goalX, maze.goalY,
+                          Maze::GOAL_SIZE, Maze::GOAL_SIZE);
+}
+
+void drawGoal(LovyanGFX &lcd) {
+  lcd.drawRect(maze.goalX, maze.goalY,
+               Maze::GOAL_SIZE, Maze::GOAL_SIZE, GOAL_COLOR);
+  lcd.drawRect(maze.goalX + 1, maze.goalY + 1,
+               Maze::GOAL_SIZE - 2, Maze::GOAL_SIZE - 2, GOAL_COLOR);
+}
+
+void drawScene(LovyanGFX &lcd) {
+  lcd.fillScreen(BG_COLOR);
+
+  for (int i = 0; i < maze.wallCount; ++i) {
+    maze.walls[i].draw(lcd, WALL_COLOR);
+  }
+
+  drawGoal(lcd);
+  box.draw(lcd, BOX_OUTLINE, BOX_FILL);
+
+  // HUD рисуем последним, чтобы он перекрывал верхние кромки стен.
+  lcd.fillRect(0, 0, SCREEN_W, HUD_HEIGHT, BG_COLOR);
+  lcd.setTextSize(1);
+  lcd.setTextColor(TFT_WHITE, BG_COLOR);
+  lcd.setCursor(2, 3);
+
+  if (gameState == GameState::LevelClear) {
+    lcd.print("LEVEL CLEAR");
+  } else {
+    lcd.printf("LEVEL %d", levelNumber);
+  }
 }
 
 void renderFrame() {
   if (useCanvas) {
-    canvas.fillSprite(BG_COLOR);
-    for (int i = 0; i < WALL_COUNT; ++i) {
-      walls[i].draw(canvas, WALL_COLOR);
-    }
-    box.draw(canvas, BOX_OUTLINE, BOX_FILL);
+    drawScene(canvas);
     canvas.pushSprite(0, 0);
   } else {
-    box.clear(M5.Lcd, BG_COLOR);
-    box.draw(M5.Lcd, BOX_OUTLINE, BOX_FILL);
+    drawScene(M5.Lcd);
   }
 }
 
-void setup() 
+void setup()
 {
   M5.begin();
   M5.Lcd.setRotation(3);
@@ -205,18 +252,10 @@ void setup()
                 useCanvas ? "ok" : "failed, using direct drawing");
 #endif
 
-  if (useCanvas) {
-    renderFrame();
-  } else {
-    M5.Lcd.fillScreen(BG_COLOR);
-    for (int i = 0; i < WALL_COUNT; ++i) {
-      walls[i].draw(M5.Lcd, WALL_COLOR);
-    }
-    box.draw(M5.Lcd, BOX_OUTLINE, BOX_FILL);
-  }
+  generateLevel();
+  renderFrame();
 
   lastPhysicsMs = millis();
-
 }
 
 void loop() {
@@ -224,23 +263,44 @@ void loop() {
 
   unsigned long now = millis();
 
-  // Физика (30 раз в секунду) с фиксированным шагом.
-  // lastPhysicsMs двигаем на interval, а не на now, чтобы не терять остаток времени.
-  int physicsSteps = 0;
-  while (now - lastPhysicsMs >= physicsInterval &&
-         physicsSteps < MAX_PHYSICS_STEPS_PER_LOOP) {
-    lastPhysicsMs += physicsInterval;
-    ++physicsSteps;
-    physicsStep();
-  }
+  if (gameState == GameState::Playing) {
+    // Физика (30 раз в секунду) с фиксированным шагом.
+    // lastPhysicsMs двигаем на interval, а не на now, чтобы не терять остаток.
+    int physicsSteps = 0;
+    while (now - lastPhysicsMs >= physicsInterval &&
+           physicsSteps < MAX_PHYSICS_STEPS_PER_LOOP) {
+      lastPhysicsMs += physicsInterval;
+      ++physicsSteps;
+      physicsStep();
 
-  // Если сильно отстали (например, цикл был заблокирован), не копим долг бесконечно.
-  if (now - lastPhysicsMs >= physicsInterval) {
-    lastPhysicsMs = now;
-  }
+      if (goalReached()) {
+        gameState = GameState::LevelClear;
+        levelClearStartedAt = millis();
+        box.vx = 0;
+        box.vy = 0;
+        renderFrame();
+        break;
+      }
+    }
 
-  // Отрисовка только при изменении округлённой позиции.
-  if (box.needsRedraw()) {
-    renderFrame();
+    if (gameState == GameState::Playing) {
+      // Если сильно отстали, не копим долг бесконечно.
+      if (now - lastPhysicsMs >= physicsInterval) {
+        lastPhysicsMs = now;
+      }
+
+      // Отрисовка только при изменении округлённой позиции.
+      if (box.needsRedraw()) {
+        renderFrame();
+      }
+    }
+  } else {
+    if (now - levelClearStartedAt >= LEVEL_CLEAR_DELAY_MS) {
+      ++levelNumber;
+      generateLevel();
+      lastPhysicsMs = millis();
+      gameState = GameState::Playing;
+      renderFrame();
+    }
   }
 }
