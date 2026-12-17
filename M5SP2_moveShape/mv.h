@@ -10,10 +10,9 @@
 // Функции
 void Logic_1();
 void drawFrame();
-void constrainToWalls(Shape& s);
-void resolveCollision(Shape& a, Shape& b);
-void checkShapeWallCollision(Shape& s, const Wall& wall);
-void predictAndResolveCollisions();
+bool constrainToWalls(Shape& s);
+bool resolveCollision(Shape& a, Shape& b);
+bool checkShapeWallCollision(Shape& s, const Wall& wall);
 
 // Глобальные переменные
 extern DrawShape drawShape;

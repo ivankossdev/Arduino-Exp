@@ -1,3 +1,4 @@
+#include <esp_random.h>
 #include "mv.h"
 
 DrawShape drawShape(SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -21,9 +22,51 @@ int shapeCount = 4;
 unsigned long previousDrawTime = 0;
 const int FRAME_DELAY_MS = 1000 / 30;  // 30 FPS — идеальный баланс между плавностью и нагрузкой
 
+bool overlapsWall(int x, int y, int size) {
+  for (int i = 0; i < wallCount; ++i) {
+    const Wall& w = walls[i];
+    if (x < w.x + w.w && w.x < x + size && y < w.y + w.h && w.y < y + size) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool overlapsOtherShape(int x, int y, int size, int index) {
+  for (int i = 0; i < shapeCount; ++i) {
+    if (i == index) continue;
+    const Shape& s = shapes[i];
+    if (x < s.xPos + s.sizeShape && s.xPos < x + size &&
+        y < s.yPos + s.sizeShape && s.yPos < y + size) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void placeShapeRandomly(Shape& shape, int index) {
+  const int maxX = SCREEN_WIDTH - shape.sizeShape;
+  const int maxY = SCREEN_HEIGHT - shape.sizeShape;
+
+  for (int attempt = 0; attempt < 50; ++attempt) {
+    int x = random(MIN_XPOS, maxX + 1);
+    int y = random(MIN_YPOS, maxY + 1);
+    if (overlapsWall(x, y, shape.sizeShape)) continue;
+    if (overlapsOtherShape(x, y, shape.sizeShape, index)) continue;
+
+    shape.prevX = shape.xPos;
+    shape.prevY = shape.yPos;
+    shape.xPos = x;
+    shape.yPos = y;
+    shape.isColliding = false;
+    return;
+  }
+}
+
 void setup() {
   auto cfg = M5.config();
   M5.begin(cfg);
+  randomSeed(esp_random());
   drawShape.begin();
 }
 
@@ -42,8 +85,7 @@ void loop() {
   // Кнопка A — перезапуск позиций
   if (M5.BtnA.wasPressed()) {
     for (int i = 0; i < shapeCount; ++i) {
-      shapes[i].xPos = random(10, SCREEN_WIDTH - shapes[i].sizeShape - 10);
-      shapes[i].yPos = random(MIN_YPOS, SCREEN_HEIGHT - shapes[i].sizeShape - 10);
+      placeShapeRandomly(shapes[i], i);
     }
   }
 }
