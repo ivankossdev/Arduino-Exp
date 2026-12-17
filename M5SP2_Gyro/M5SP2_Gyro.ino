@@ -27,74 +27,56 @@ const unsigned long physicsInterval = 33;  // ~30 FPS для физики
 const unsigned long drawInterval = 16;     // ~60 FPS для отрисовки
 const int MAX_PHYSICS_STEPS_PER_LOOP = 4;
 
-// Управление коробкой
-const float GYRO_FILTER_ALPHA = 0.25f;  // сглаживание показаний гироскопа
-const float GYRO_DEADZONE_DPS = 5.0f;   // °/с, ниже считаем покоем
-const float GYRO_FACTOR = 0.0022f;      // ускорение, px/шаг² на °/с
-const float FRICTION = 0.90f;
+// Управление коробкой наклоном
+const float ACCEL_FILTER_ALPHA = 0.3f;   // сглаживание показаний акселерометра
+const float TILT_DEADZONE_G = 0.05f;    // мёртвая зона наклона, в g (~3°)
+const float TILT_TO_SPEED = 16.0f;      // px/шаг скорости на 1g наклона
+const float VELOCITY_RESPONSE = 0.25f;  // скорость подстройки к цели за шаг
 const float BOUNCE_FACTOR = 0.3f;
-const float MAX_SPEED = 5.0f;           // px за шаг физики
+const float MAX_SPEED = 8.0f;           // px за шаг физики
 
-// При FRICTION = 0.90 установившаяся скорость ≈ 0.02 * rate px/шаг:
-// максимум (5 px/шаг) достигается примерно при 250 °/с.
+// Скорость прямо пропорциональна наклону: при 10° это ≈2 px/шаг,
+// при 30° — ≈7 px/шаг, максимум достигается примерно с 33°.
 
-float gyroBiasX = 0;
-float gyroBiasY = 0;
-float gyroFilteredX = 0;
-float gyroFilteredY = 0;
+float accelFilteredX = 0;
+float accelFilteredY = 0;
 
-void calibrateGyro() {
-  const int samples = 64;
-  const unsigned long sampleDelayMs = 5;
-
-  float sumX = 0;
-  float sumY = 0;
-
-  for (int i = 0; i < samples; ++i) {
-    float gx, gy, gz;
-    M5.Imu.getGyroData(&gx, &gy, &gz);
-    sumX += gx;
-    sumY += gy;
-    delay(sampleDelayMs);
+float applyDeadzone(float value, float deadzone) {
+  if (fabsf(value) <= deadzone) {
+    return 0;
   }
-
-  gyroBiasX = sumX / samples;
-  gyroBiasY = sumY / samples;
-  gyroFilteredX = 0;
-  gyroFilteredY = 0;
+  return (value > 0) ? (value - deadzone) : (value + deadzone);
 }
 
 void physicsStep() {
-  float gx, gy, gz;
-  M5.Imu.getGyroData(&gx, &gy, &gz);
+  float ax, ay, az;
+  M5.Imu.getAccelData(&ax, &ay, &az);
 
-  // Калибровка нуля и сглаживание.
-  gyroFilteredX += (gx - gyroBiasX - gyroFilteredX) * GYRO_FILTER_ALPHA;
-  gyroFilteredY += (gy - gyroBiasY - gyroFilteredY) * GYRO_FILTER_ALPHA;
+  // Сглаживание показаний акселерометра.
+  accelFilteredX += (ax - accelFilteredX) * ACCEL_FILTER_ALPHA;
+  accelFilteredY += (ay - accelFilteredY) * ACCEL_FILTER_ALPHA;
 
-  float rateX = gyroFilteredX;
-  float rateY = gyroFilteredY;
+  // setRotation(3): экранная ось X направлена вдоль +Y IMU,
+  // экранная ось Y — вдоль +X IMU. Коробка катится в сторону наклона,
+  // поэтому компоненты гравитации берём с обратным знаком.
+  float tiltX = -accelFilteredY;
+  float tiltY = -accelFilteredX;
 
-  if (fabsf(rateX) < GYRO_DEADZONE_DPS) rateX = 0;
-  if (fabsf(rateY) < GYRO_DEADZONE_DPS) rateY = 0;
+  tiltX = applyDeadzone(tiltX, TILT_DEADZONE_G);
+  tiltY = applyDeadzone(tiltY, TILT_DEADZONE_G);
 
-  // Считаем ускорение из гироскопа
-  float ax = -rateX * GYRO_FACTOR; // изменил направление
-  float ay = rateY * GYRO_FACTOR;
+  // Целевая скорость прямо пропорциональна наклону.
+  float targetVx = tiltX * TILT_TO_SPEED;
+  float targetVy = tiltY * TILT_TO_SPEED;
 
-  // Интегрируем ускорение в скорость
-  box.vx += ax;
-  box.vy += ay;
+  if (targetVx > MAX_SPEED) targetVx = MAX_SPEED;
+  if (targetVx < -MAX_SPEED) targetVx = -MAX_SPEED;
+  if (targetVy > MAX_SPEED) targetVy = MAX_SPEED;
+  if (targetVy < -MAX_SPEED) targetVy = -MAX_SPEED;
 
-  // Трение (чтобы не летал вечно)
-  box.vx *= FRICTION;
-  box.vy *= FRICTION;
-
-  // Ограничение максимальной скорости
-  if (box.vx > MAX_SPEED) box.vx = MAX_SPEED;
-  if (box.vx < -MAX_SPEED) box.vx = -MAX_SPEED;
-  if (box.vy > MAX_SPEED) box.vy = MAX_SPEED;
-  if (box.vy < -MAX_SPEED) box.vy = -MAX_SPEED;
+  // Плавно подводим текущую скорость к скорости, заданной наклоном.
+  box.vx += (targetVx - box.vx) * VELOCITY_RESPONSE;
+  box.vy += (targetVy - box.vy) * VELOCITY_RESPONSE;
 
   box.update();
   box.bounceEdges(SCREEN_W, SCREEN_H, walls, WALL_COUNT, BOUNCE_FACTOR);
@@ -117,16 +99,6 @@ void setup()
 
   SCREEN_W = M5.Lcd.width();
   SCREEN_H = M5.Lcd.height();
-
-  // Калибровка нуля: устройство должно быть неподвижно.
-  M5.Lcd.fillScreen(BG_COLOR);
-  M5.Lcd.setTextSize(1);
-  M5.Lcd.setTextColor(TFT_WHITE);
-  M5.Lcd.setCursor(0, 0);
-  M5.Lcd.println("Gyro calibration");
-  M5.Lcd.println("Keep still...");
-  delay(200);
-  calibrateGyro();
 
   M5.Lcd.fillScreen(BG_COLOR);
 
