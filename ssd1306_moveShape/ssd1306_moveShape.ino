@@ -25,7 +25,7 @@ void Logic_1() {
 
 
 void setup() {
-  mshInit();
+  mShape.init();
 }
 
 void loop() {

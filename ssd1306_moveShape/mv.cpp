@@ -5,11 +5,6 @@ int16_t targetY = -1;
 
 MShape mShape(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
-void mshInit() {
-  mShape.init();
-}
-
-
 void mvCord(int16_t x, int16_t y) {
   
   mShape.xPos = x;
@@ -23,7 +18,7 @@ void mvCord(int16_t x, int16_t y) {
   // Для ручного движения можно рисовать сразу, но аккуратно
   mShape.movement(mShape.xPos, mShape.yPos);
   mShape.dispCord();
-  mShape.updateDisplay();
+  mShape.display();
 }
 
 
@@ -57,7 +52,7 @@ void downAndRight() {
 }
 
 
-void upAndRight() {  // исправлено имя
+void upAndRight() {
   if (mShape.yPos > MIN_YPOS && mShape.xPos < MAX_XPOS) {
     mvCord(mShape.xPos + 1, mShape.yPos - 1);
   }

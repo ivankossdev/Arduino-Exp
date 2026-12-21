@@ -21,7 +21,7 @@ void MShape::init() {
   this->yPos = 16;
 
   clearDisplay();
-  updateDisplay();
+  display();
 }
 
 

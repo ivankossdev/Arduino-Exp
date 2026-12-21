@@ -1,5 +1,5 @@
-#ifndef _CONFIG_H
-#define _CONFIG_H
+#ifndef MOVESHAPE_CONFIG_H
+#define MOVESHAPE_CONFIG_H
 
 #include <Arduino.h>   // для int16_t, uint8_t
 
