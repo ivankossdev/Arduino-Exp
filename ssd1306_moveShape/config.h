@@ -8,6 +8,8 @@ constexpr int SCREEN_WIDTH  = 128;
 constexpr int SCREEN_HEIGHT = 64;
 
 // Параметры подключения OLED
+#define OLED_SDA 14       // D5 (ESP8266)
+#define OLED_SCL 12       // D6 (ESP8266)
 constexpr int OLED_RESET      = -1;
 constexpr uint8_t SCREEN_ADDRESS = 0x3C;
 
