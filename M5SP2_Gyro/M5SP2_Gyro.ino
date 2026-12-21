@@ -1,4 +1,5 @@
 #include <M5Unified.h>
+#include <cstdio>
 #include "MovableBox.h"
 #include "Wall.h"
 #include "Maze.h"
@@ -17,6 +18,14 @@ const uint16_t GOAL_COLOR = TFT_YELLOW;
 
 const int16_t HUD_HEIGHT = 15;
 const unsigned long LEVEL_CLEAR_DELAY_MS = 700;
+
+const unsigned long BATTERY_UPDATE_INTERVAL_MS = 5000;
+const int BATTERY_CRITICAL_PERCENT = 15;
+const int BATTERY_LOW_PERCENT = 30;
+
+int batteryPercent = -1;
+bool batteryCharging = false;
+unsigned long lastBatteryReadMs = 0;
 
 Maze maze;
 MovableBox box(0, 0, Maze::PLAYER_SIZE, Maze::PLAYER_SIZE);
@@ -93,6 +102,32 @@ void calibrateAccel() {
   Serial.printf("neutral accel = (%.3f, %.3f), valid samples = %d\n",
                 accelNeutralX, accelNeutralY, validSamples);
 #endif
+}
+
+void readBatteryStatus() {
+  const int32_t level = M5.Power.getBatteryLevel();
+  if (level >= 0) {
+    batteryPercent = (level > 100) ? 100 : static_cast<int>(level);
+  }
+  batteryCharging = M5.Power.isCharging();
+  lastBatteryReadMs = millis();
+
+#if DEBUG_SERIAL
+  Serial.printf("battery: %d%%, charging: %s\n",
+                batteryPercent, batteryCharging ? "yes" : "no");
+#endif
+}
+
+bool updateBatteryIfDue(unsigned long now) {
+  if (now - lastBatteryReadMs < BATTERY_UPDATE_INTERVAL_MS) {
+    return false;
+  }
+
+  const int previousPercent = batteryPercent;
+  const bool previousCharging = batteryCharging;
+  readBatteryStatus();
+  return previousPercent != batteryPercent ||
+         previousCharging != batteryCharging;
 }
 
 void physicsStep() {
@@ -173,6 +208,59 @@ void drawGoal(LovyanGFX &lcd) {
                Maze::GOAL_SIZE - 2, Maze::GOAL_SIZE - 2, GOAL_COLOR);
 }
 
+uint16_t batteryColor() {
+  if (batteryPercent < 0) {
+    return TFT_WHITE;
+  }
+  if (batteryPercent <= BATTERY_CRITICAL_PERCENT) {
+    return TFT_RED;
+  }
+  if (batteryPercent <= BATTERY_LOW_PERCENT) {
+    return TFT_YELLOW;
+  }
+  return TFT_WHITE;
+}
+
+void drawChargingBolt(LovyanGFX &lcd, int16_t x, int16_t y) {
+  lcd.fillTriangle(x + 4, y, x + 1, y + 5, x + 3, y + 5, TFT_GREEN);
+  lcd.fillTriangle(x + 3, y + 4, x + 6, y + 4, x + 2, y + 9, TFT_GREEN);
+}
+
+void drawBatteryHud(LovyanGFX &lcd) {
+  const int16_t iconW = 20;
+  const int16_t iconX = static_cast<int16_t>(SCREEN_W - 3 - iconW);
+  const int16_t iconY = 2;
+  const uint16_t color = batteryColor();
+
+  char text[16];
+  if (batteryPercent < 0) {
+    snprintf(text, sizeof(text), "--%%");
+  } else {
+    snprintf(text, sizeof(text), "%d%%", batteryPercent);
+  }
+
+  lcd.setTextSize(1);
+  lcd.setTextColor(color, BG_COLOR);
+
+  const int16_t textW = static_cast<int16_t>(lcd.textWidth(text));
+  const int16_t textX = static_cast<int16_t>(iconX - 3 - textW);
+  lcd.setCursor(textX, 3);
+  lcd.print(text);
+
+  if (batteryCharging) {
+    drawChargingBolt(lcd, static_cast<int16_t>(textX - 3 - 6), 2);
+  }
+
+  lcd.drawRect(iconX, iconY, 18, 10, color);
+  lcd.fillRect(iconX + 18, iconY + 3, 2, 4, color);
+
+  if (batteryPercent > 0) {
+    const int16_t fillW = static_cast<int16_t>(
+      (14 * batteryPercent + 99) / 100);
+    lcd.fillRect(iconX + 2, iconY + 2, fillW, 6, color);
+  }
+}
+
 void drawPauseOverlay(LovyanGFX &lcd) {
   const int16_t boxW = 128;
   const int16_t boxH = 38;
@@ -213,6 +301,8 @@ void drawScene(LovyanGFX &lcd) {
   } else {
     lcd.printf("LEVEL %d", levelNumber);
   }
+
+  drawBatteryHud(lcd);
 
   if (gameState == GameState::Paused) {
     drawPauseOverlay(lcd);
@@ -276,6 +366,7 @@ void setup()
                 useCanvas ? "ok" : "failed, using direct drawing");
 #endif
 
+  readBatteryStatus();
   generateLevel();
   renderFrame();
 
@@ -299,6 +390,10 @@ void loop() {
   }
 
   unsigned long now = millis();
+
+  if (updateBatteryIfDue(now)) {
+    renderFrame();
+  }
 
   if (gameState == GameState::Playing) {
     // Физика (30 раз в секунду) с фиксированным шагом.
