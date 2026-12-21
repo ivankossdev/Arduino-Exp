@@ -26,6 +26,8 @@ void MShape::init() {
 
 
 void MShape::dispCord() {
+  fillRect(0, 0, SCREEN_WIDTH, MIN_YPOS, BLACK);
+
   setTextSize(1);
   setTextColor(SSD1306_WHITE);
   setCursor(0, 0);
@@ -41,12 +43,12 @@ void MShape::movement(int16_t x, int16_t y) {
   yPos = y;
 
   clearSh();
-  fillRect(x, y, 10, 10, WHITE);
+  fillRect(x, y, SIZE_SHAPE, SIZE_SHAPE, WHITE);
 }
 
 
 void MShape::clearSh() {
-  fillRect(xOldPos, yOldPos, 10, 10, BLACK);
+  fillRect(xOldPos, yOldPos, SIZE_SHAPE, SIZE_SHAPE, BLACK);
   xOldPos = xPos;
   yOldPos = yPos;
 }
@@ -54,7 +56,6 @@ void MShape::clearSh() {
 
 void MShape::drawFrame() {
 
-  fillRect(0, 0, 128, 16, BLACK);
   fillRect(xOldPos, yOldPos, SIZE_SHAPE, SIZE_SHAPE, BLACK);
   xOldPos = xPos;
   yOldPos = yPos;
