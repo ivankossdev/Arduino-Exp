@@ -17,7 +17,20 @@ const uint16_t WALL_COLOR = TFT_RED;
 const uint16_t GOAL_COLOR = TFT_YELLOW;
 
 const int16_t HUD_HEIGHT = 15;
-const unsigned long LEVEL_CLEAR_DELAY_MS = 700;
+
+const unsigned long LEVEL_CLEAR_DISPLAY_MS = 400;
+const unsigned long CURTAIN_CLOSE_MS = 250;
+const unsigned long LEVEL_CARD_MS = 300;
+const unsigned long CURTAIN_OPEN_MS = 250;
+
+const unsigned long TRANSITION_CLOSE_END_MS =
+  LEVEL_CLEAR_DISPLAY_MS + CURTAIN_CLOSE_MS;
+const unsigned long TRANSITION_CARD_END_MS =
+  TRANSITION_CLOSE_END_MS + LEVEL_CARD_MS;
+const unsigned long TRANSITION_TOTAL_MS =
+  TRANSITION_CARD_END_MS + CURTAIN_OPEN_MS;
+
+const unsigned long ANIMATION_FRAME_MS = 33;
 
 const unsigned long BATTERY_UPDATE_INTERVAL_MS = 5000;
 const int BATTERY_CRITICAL_PERCENT = 15;
@@ -35,13 +48,16 @@ bool useCanvas = false;
 
 enum class GameState : uint8_t {
   Playing,
-  LevelClear,
-  Paused
+  Paused,
+  Transition
 };
 
 GameState gameState = GameState::Playing;
 int levelNumber = 1;
-unsigned long levelClearStartedAt = 0;
+
+unsigned long transitionStartedAt = 0;
+unsigned long lastTransitionRenderMs = 0;
+bool transitionLevelGenerated = false;
 
 unsigned long lastPhysicsMs = 0;
 
@@ -280,7 +296,7 @@ void drawPauseOverlay(LovyanGFX &lcd) {
   lcd.print("A: RESUME");
 }
 
-void drawScene(LovyanGFX &lcd) {
+void drawScene(LovyanGFX &lcd, bool levelClearText = false) {
   lcd.fillScreen(BG_COLOR);
 
   for (int i = 0; i < maze.wallCount; ++i) {
@@ -296,7 +312,7 @@ void drawScene(LovyanGFX &lcd) {
   lcd.setTextColor(TFT_WHITE, BG_COLOR);
   lcd.setCursor(2, 3);
 
-  if (gameState == GameState::LevelClear) {
+  if (levelClearText) {
     lcd.print("LEVEL CLEAR");
   } else {
     lcd.printf("LEVEL %d", levelNumber);
@@ -309,12 +325,69 @@ void drawScene(LovyanGFX &lcd) {
   }
 }
 
+void drawLevelCard(LovyanGFX &lcd) {
+  lcd.fillScreen(BG_COLOR);
+
+  char text[24];
+  snprintf(text, sizeof(text), "LEVEL %d", levelNumber);
+
+  lcd.setTextSize(2);
+  lcd.setTextColor(TFT_WHITE, BG_COLOR);
+
+  const int16_t textW = static_cast<int16_t>(lcd.textWidth(text));
+  lcd.setCursor(static_cast<int16_t>((SCREEN_W - textW) / 2),
+                static_cast<int16_t>((SCREEN_H - 16) / 2));
+  lcd.print(text);
+}
+
+void drawTransitionScene(LovyanGFX &lcd) {
+  const unsigned long elapsed = millis() - transitionStartedAt;
+
+  if (elapsed < LEVEL_CLEAR_DISPLAY_MS) {
+    drawScene(lcd, true);
+    return;
+  }
+
+  if (elapsed < TRANSITION_CLOSE_END_MS) {
+    drawScene(lcd, true);
+    const float progress = static_cast<float>(
+      elapsed - LEVEL_CLEAR_DISPLAY_MS) / CURTAIN_CLOSE_MS;
+    const int16_t width = static_cast<int16_t>(SCREEN_W * progress);
+    lcd.fillRect(0, 0, width, SCREEN_H, BG_COLOR);
+    return;
+  }
+
+  if (elapsed < TRANSITION_CARD_END_MS) {
+    drawLevelCard(lcd);
+    return;
+  }
+
+  if (elapsed < TRANSITION_TOTAL_MS) {
+    drawScene(lcd, false);
+    const float progress = static_cast<float>(
+      elapsed - TRANSITION_CARD_END_MS) / CURTAIN_OPEN_MS;
+    const int16_t x = static_cast<int16_t>(SCREEN_W * progress);
+    lcd.fillRect(x, 0, SCREEN_W - x, SCREEN_H, BG_COLOR);
+    return;
+  }
+
+  drawScene(lcd, false);
+}
+
+void drawCurrentScene(LovyanGFX &lcd) {
+  if (gameState == GameState::Transition) {
+    drawTransitionScene(lcd);
+  } else {
+    drawScene(lcd);
+  }
+}
+
 void renderFrame() {
   if (useCanvas) {
-    drawScene(canvas);
+    drawCurrentScene(canvas);
     canvas.pushSprite(0, 0);
   } else {
-    drawScene(M5.Lcd);
+    drawCurrentScene(M5.Lcd);
   }
 }
 
@@ -376,7 +449,7 @@ void setup()
 void loop() {
   M5.update();
 
-  // Пауза доступна только в игровом состоянии. Во время LEVEL CLEAR
+  // Пауза доступна только в игровом состоянии. Во время перехода
   // нажатие игнорируется.
   if (M5.BtnA.wasPressed()) {
     if (gameState == GameState::Playing) {
@@ -390,6 +463,25 @@ void loop() {
   }
 
   unsigned long now = millis();
+
+  // Переход между уровнями идёт по таймеру. Новый лабиринт создаётся
+  // в момент, когда шторка полностью закрыла экран.
+  if (gameState == GameState::Transition) {
+    const unsigned long elapsed = now - transitionStartedAt;
+
+    if (!transitionLevelGenerated && elapsed >= TRANSITION_CLOSE_END_MS) {
+      ++levelNumber;
+      generateLevel();
+      transitionLevelGenerated = true;
+    }
+
+    if (elapsed >= TRANSITION_TOTAL_MS) {
+      gameState = GameState::Playing;
+      transitionLevelGenerated = false;
+      lastPhysicsMs = now;
+      renderFrame();
+    }
+  }
 
   if (updateBatteryIfDue(now)) {
     renderFrame();
@@ -406,8 +498,11 @@ void loop() {
       physicsStep();
 
       if (goalReached()) {
-        gameState = GameState::LevelClear;
-        levelClearStartedAt = millis();
+        const unsigned long transitionStart = millis();
+        gameState = GameState::Transition;
+        transitionStartedAt = transitionStart;
+        lastTransitionRenderMs = transitionStart;
+        transitionLevelGenerated = false;
         box.vx = 0;
         box.vy = 0;
         renderFrame();
@@ -426,13 +521,10 @@ void loop() {
         renderFrame();
       }
     }
-  } else if (gameState == GameState::LevelClear) {
-    if (now - levelClearStartedAt >= LEVEL_CLEAR_DELAY_MS) {
-      ++levelNumber;
-      generateLevel();
-      lastPhysicsMs = millis();
-      gameState = GameState::Playing;
+  } else if (gameState == GameState::Transition) {
+    if (now - lastTransitionRenderMs >= ANIMATION_FRAME_MS) {
       renderFrame();
+      lastTransitionRenderMs = now;
     }
   }
 }
