@@ -15,10 +15,14 @@ constexpr uint8_t SCREEN_ADDRESS = 0x3C;
 
 constexpr int SIZE_SHAPE = 7;
 
+// Двухцветный OLED: верхние 16 строк — жёлтая зона (информация),
+// остальные 48 — синяя зона (движение фигуры).
+constexpr int YELLOW_ZONE_HEIGHT = 16;
+
 constexpr int16_t MAX_XPOS = SCREEN_WIDTH - SIZE_SHAPE;   
 constexpr int16_t MIN_XPOS = 0;
 constexpr int16_t MAX_YPOS = SCREEN_HEIGHT - SIZE_SHAPE;
-constexpr int16_t MIN_YPOS = 16;    // отступ сверху для строки координат
+constexpr int16_t MIN_YPOS = YELLOW_ZONE_HEIGHT; // ниже — синяя зона движения
 
 // Новая цель движения (если targetX == -1 — движения нет)
 extern int16_t targetX;

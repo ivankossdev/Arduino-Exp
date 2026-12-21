@@ -18,7 +18,7 @@ void MShape::init() {
   this->yOldPos = 0;
 
   this->xPos = 0;
-  this->yPos = 16;
+  this->yPos = MIN_YPOS;
 
   clearDisplay();
   display();
@@ -26,7 +26,7 @@ void MShape::init() {
 
 
 void MShape::dispCord() {
-  fillRect(0, 0, SCREEN_WIDTH, MIN_YPOS, BLACK);
+  fillRect(0, 0, SCREEN_WIDTH, YELLOW_ZONE_HEIGHT, BLACK);
 
   setTextSize(1);
   setTextColor(SSD1306_WHITE);
