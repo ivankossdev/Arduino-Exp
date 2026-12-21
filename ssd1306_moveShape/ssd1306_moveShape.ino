@@ -29,6 +29,13 @@ void setup() {
 }
 
 void loop() {
-  Logic_1(); // только двигаем координаты и считаем паузы
-  mShape.drawFrame(); 
+  static uint32_t lastFrameMs = 0;
+  uint32_t now = millis();
+
+  if (now - lastFrameMs >= FRAME_INTERVAL_MS) {
+    lastFrameMs = now;
+
+    Logic_1();
+    mShape.drawFrame();
+  }
 }

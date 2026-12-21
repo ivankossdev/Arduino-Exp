@@ -25,4 +25,7 @@ extern int16_t targetX;
 extern int16_t targetY;
 constexpr int16_t STEP_SIZE = 2; // сколько пикселей за один loop()
 
+// Ограничение частоты кадров анимации (~30 FPS)
+constexpr uint32_t FRAME_INTERVAL_MS = 33;
+
 #endif
