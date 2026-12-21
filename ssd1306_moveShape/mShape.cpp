@@ -10,9 +10,9 @@ void MShape::init() {
   Wire.begin(OLED_SDA, OLED_SCL);
 
   if (!begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS)) {
-    Serial.println(F("SSD1306 allocation failed"));
-    for (;;)
-      ;
+    Serial.println(F("SSD1306 allocation failed, restarting..."));
+    delay(1000);
+    ESP.restart();
   }
   this->xOldPos = 0;
   this->yOldPos = 0;
