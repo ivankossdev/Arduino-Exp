@@ -6,17 +6,9 @@ int16_t targetY = -1;
 MShape mShape(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
 void mvCord(int16_t x, int16_t y) {
-  
-  mShape.xPos = x;
-  mShape.yPos = y;
+  mShape.setPosition(x, y);
 
-  if (mShape.xPos > MAX_XPOS) mShape.xPos = MAX_XPOS;
-  if (mShape.xPos < MIN_XPOS) mShape.xPos = MIN_XPOS;
-  if (mShape.yPos > MAX_YPOS) mShape.yPos = MAX_YPOS;
-  if (mShape.yPos < MIN_YPOS) mShape.yPos = MIN_YPOS;
-
-  // Для ручного движения можно рисовать сразу, но аккуратно
-  mShape.movement(mShape.xPos, mShape.yPos);
+  mShape.movement(mShape.getX(), mShape.getY());
   mShape.dispCord();
   mShape.display();
 }
@@ -25,50 +17,50 @@ void mvCord(int16_t x, int16_t y) {
 // Ручное движение: один вызов — один шаг (1 пиксель).
 // Для непрерывного движения вызывайте функцию в loop().
 void mvDown() {
-  if (mShape.yPos < MAX_YPOS) {
-    mvCord(mShape.xPos, mShape.yPos + 1);
+  if (mShape.getY() < MAX_YPOS) {
+    mvCord(mShape.getX(), mShape.getY() + 1);
   }
 }
 
 
 void mvLeft() {
-  if (mShape.xPos > MIN_XPOS) {
-    mvCord(mShape.xPos - 1, mShape.yPos);
+  if (mShape.getX() > MIN_XPOS) {
+    mvCord(mShape.getX() - 1, mShape.getY());
   }
 }
 
 
 void mvUp() {
-  if (mShape.yPos > MIN_YPOS) {
-    mvCord(mShape.xPos, mShape.yPos - 1);
+  if (mShape.getY() > MIN_YPOS) {
+    mvCord(mShape.getX(), mShape.getY() - 1);
   }
 }
 
 
 void downAndRight() {
-  if (mShape.yPos < MAX_YPOS && mShape.xPos < MAX_XPOS) {
-    mvCord(mShape.xPos + 1, mShape.yPos + 1);
+  if (mShape.getY() < MAX_YPOS && mShape.getX() < MAX_XPOS) {
+    mvCord(mShape.getX() + 1, mShape.getY() + 1);
   }
 }
 
 
 void upAndRight() {
-  if (mShape.yPos > MIN_YPOS && mShape.xPos < MAX_XPOS) {
-    mvCord(mShape.xPos + 1, mShape.yPos - 1);
+  if (mShape.getY() > MIN_YPOS && mShape.getX() < MAX_XPOS) {
+    mvCord(mShape.getX() + 1, mShape.getY() - 1);
   }
 }
 
 
 void downAndLeft() {
-  if (mShape.yPos < MAX_YPOS && mShape.xPos > MIN_XPOS) {
-    mvCord(mShape.xPos - 1, mShape.yPos + 1);
+  if (mShape.getY() < MAX_YPOS && mShape.getX() > MIN_XPOS) {
+    mvCord(mShape.getX() - 1, mShape.getY() + 1);
   }
 }
 
 
 void upAndLeft() {
-  if (mShape.yPos > MIN_YPOS && mShape.xPos > MIN_XPOS) {
-    mvCord(mShape.xPos - 1, mShape.yPos - 1);
+  if (mShape.getY() > MIN_YPOS && mShape.getX() > MIN_XPOS) {
+    mvCord(mShape.getX() - 1, mShape.getY() - 1);
   }
 }
 
@@ -79,54 +71,51 @@ void stepTowardsTarget() {
   }
 
   // Цель за пределами экрана — приводим к допустимым границам,
-  // иначе xPos/yPos никогда с ней не сравняются и цель не сбросится.
+  // иначе фигура никогда с ней не сравняется и цель не сбросится.
   targetX = constrain(targetX, MIN_XPOS, MAX_XPOS);
   targetY = constrain(targetY, MIN_YPOS, MAX_YPOS);
 
+  int16_t x = mShape.getX();
+  int16_t y = mShape.getY();
+
   // X
-  if (mShape.xPos < targetX) {
-    int dist = targetX - mShape.xPos;
+  if (x < targetX) {
+    int dist = targetX - x;
     if (dist <= STEP_SIZE) {
-      mShape.xPos = targetX;      // если осталось меньше шага — ставим ровно
+      x = targetX;      // если осталось меньше шага — ставим ровно
     } else {
-      mShape.xPos += STEP_SIZE;  // иначе обычный шаг
+      x += STEP_SIZE;  // иначе обычный шаг
     }
-  } else if (mShape.xPos > targetX) {
-    int dist = mShape.xPos - targetX;
+  } else if (x > targetX) {
+    int dist = x - targetX;
     if (dist <= STEP_SIZE) {
-      mShape.xPos = targetX;
+      x = targetX;
     } else {
-      mShape.xPos -= STEP_SIZE;
+      x -= STEP_SIZE;
     }
   }
 
   // Y
-  if (mShape.yPos < targetY) {
-    int dist = targetY - mShape.yPos;
+  if (y < targetY) {
+    int dist = targetY - y;
     if (dist <= STEP_SIZE) {
-      mShape.yPos = targetY;
+      y = targetY;
     } else {
-      mShape.yPos += STEP_SIZE;
+      y += STEP_SIZE;
     }
-  } else if (mShape.yPos > targetY) {
-    int dist = mShape.yPos - targetY;
+  } else if (y > targetY) {
+    int dist = y - targetY;
     if (dist <= STEP_SIZE) {
-      mShape.yPos = targetY;
+      y = targetY;
     } else {
-      mShape.yPos -= STEP_SIZE;
+      y -= STEP_SIZE;
     }
   }
 
-  mShape.xPos = constrain(mShape.xPos, MIN_XPOS, MAX_XPOS);
-  mShape.yPos = constrain(mShape.yPos, MIN_YPOS, MAX_YPOS);
+  mShape.setPosition(x, y);
 
-  if (mShape.xPos == targetX && mShape.yPos == targetY) {
+  if (mShape.getX() == targetX && mShape.getY() == targetY) {
     targetX = -1;
     targetY = -1;
   }
 }
-
-
-
-
-

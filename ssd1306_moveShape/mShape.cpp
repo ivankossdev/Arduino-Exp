@@ -25,6 +25,46 @@ void MShape::init() {
 }
 
 
+void MShape::update() {
+  xPos += speedX;
+  yPos += speedY;
+
+  // Отскок по X + выталкивание на границу
+  if (xPos <= MIN_XPOS) {
+    xPos = MIN_XPOS;
+    speedX = -speedX;
+  } else if (xPos + SIZE_SHAPE >= SCREEN_WIDTH) {
+    xPos = MAX_XPOS;          // SCREEN_WIDTH - SIZE_SHAPE
+    speedX = -speedX;
+  }
+
+  // Отскок по Y + выталкивание на границу (с учётом отступа под текст)
+  if (yPos <= MIN_YPOS) {
+    yPos = MIN_YPOS;
+    speedY = -speedY;
+  } else if (yPos + SIZE_SHAPE >= SCREEN_HEIGHT) {
+    yPos = MAX_YPOS;          // SCREEN_HEIGHT - SIZE_SHAPE
+    speedY = -speedY;
+  }
+}
+
+
+int16_t MShape::getX() const {
+  return xPos;
+}
+
+
+int16_t MShape::getY() const {
+  return yPos;
+}
+
+
+void MShape::setPosition(int16_t x, int16_t y) {
+  xPos = constrain(x, MIN_XPOS, MAX_XPOS);
+  yPos = constrain(y, MIN_YPOS, MAX_YPOS);
+}
+
+
 void MShape::dispCord() {
   fillRect(0, 0, SCREEN_WIDTH, YELLOW_ZONE_HEIGHT, BLACK);
 
