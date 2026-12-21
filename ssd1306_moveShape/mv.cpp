@@ -27,50 +27,52 @@ void mvCord(int16_t x, int16_t y) {
 }
 
 
+// Ручное движение: один вызов — один шаг (1 пиксель).
+// Для непрерывного движения вызывайте функцию в loop().
 void mvDown() {
-  while (mShape.yPos < MAX_YPOS) {
+  if (mShape.yPos < MAX_YPOS) {
     mvCord(mShape.xPos, mShape.yPos + 1);
   }
 }
 
 
 void mvLeft() {
-  while (mShape.xPos > MIN_XPOS) {
+  if (mShape.xPos > MIN_XPOS) {
     mvCord(mShape.xPos - 1, mShape.yPos);
   }
 }
 
 
 void mvUp() {
-  while (mShape.yPos > MIN_YPOS) {
+  if (mShape.yPos > MIN_YPOS) {
     mvCord(mShape.xPos, mShape.yPos - 1);
   }
 }
 
 
 void downAndRight() {
-  while (mShape.yPos < MAX_YPOS && mShape.xPos < MAX_XPOS) {
+  if (mShape.yPos < MAX_YPOS && mShape.xPos < MAX_XPOS) {
     mvCord(mShape.xPos + 1, mShape.yPos + 1);
   }
 }
 
 
 void upAndRight() {  // исправлено имя
-  while (mShape.yPos > MIN_YPOS && mShape.xPos < MAX_XPOS) {
+  if (mShape.yPos > MIN_YPOS && mShape.xPos < MAX_XPOS) {
     mvCord(mShape.xPos + 1, mShape.yPos - 1);
   }
 }
 
 
 void downAndLeft() {
-  while (mShape.yPos < MAX_YPOS && mShape.xPos > MIN_XPOS) {
+  if (mShape.yPos < MAX_YPOS && mShape.xPos > MIN_XPOS) {
     mvCord(mShape.xPos - 1, mShape.yPos + 1);
   }
 }
 
 
 void upAndLeft() {
-  while (mShape.yPos > MIN_YPOS && mShape.xPos > MIN_XPOS) {
+  if (mShape.yPos > MIN_YPOS && mShape.xPos > MIN_XPOS) {
     mvCord(mShape.xPos - 1, mShape.yPos - 1);
   }
 }
