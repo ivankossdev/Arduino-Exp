@@ -14,13 +14,15 @@ void MShape::init() {
     delay(1000);
     ESP.restart();
   }
-  this->xOldPos = 0;
-  this->yOldPos = 0;
-
-  this->xPos = 0;
+  this->xPos = MIN_XPOS;
   this->yPos = MIN_YPOS;
 
+  this->xOldPos = xPos;
+  this->yOldPos = yPos;
+
   clearDisplay();
+  drawRect(0, YELLOW_ZONE_HEIGHT, SCREEN_WIDTH,
+           SCREEN_HEIGHT - YELLOW_ZONE_HEIGHT, WHITE);
   display();
 }
 
@@ -33,17 +35,17 @@ void MShape::update() {
   if (xPos <= MIN_XPOS) {
     xPos = MIN_XPOS;
     speedX = -speedX;
-  } else if (xPos + SIZE_SHAPE >= SCREEN_WIDTH) {
-    xPos = MAX_XPOS;          // SCREEN_WIDTH - SIZE_SHAPE
+  } else if (xPos >= MAX_XPOS) {
+    xPos = MAX_XPOS;
     speedX = -speedX;
   }
 
-  // Отскок по Y + выталкивание на границу (с учётом отступа под текст)
+  // Отскок по Y + выталкивание на границу (с учётом жёлтой зоны и рамки)
   if (yPos <= MIN_YPOS) {
     yPos = MIN_YPOS;
     speedY = -speedY;
-  } else if (yPos + SIZE_SHAPE >= SCREEN_HEIGHT) {
-    yPos = MAX_YPOS;          // SCREEN_HEIGHT - SIZE_SHAPE
+  } else if (yPos >= MAX_YPOS) {
+    yPos = MAX_YPOS;
     speedY = -speedY;
   }
 }

@@ -19,10 +19,13 @@ constexpr int SIZE_SHAPE = 7;
 // остальные 48 — синяя зона (движение фигуры).
 constexpr int YELLOW_ZONE_HEIGHT = 16;
 
-constexpr int16_t MAX_XPOS = SCREEN_WIDTH - SIZE_SHAPE;   
-constexpr int16_t MIN_XPOS = 0;
-constexpr int16_t MAX_YPOS = SCREEN_HEIGHT - SIZE_SHAPE;
-constexpr int16_t MIN_YPOS = YELLOW_ZONE_HEIGHT; // ниже — синяя зона движения
+// Толщина рамки поля; фигура движется внутри неё.
+constexpr int FIELD_BORDER = 1;
+
+constexpr int16_t MIN_XPOS = FIELD_BORDER;
+constexpr int16_t MAX_XPOS = SCREEN_WIDTH - SIZE_SHAPE - FIELD_BORDER;
+constexpr int16_t MIN_YPOS = YELLOW_ZONE_HEIGHT + FIELD_BORDER;
+constexpr int16_t MAX_YPOS = SCREEN_HEIGHT - SIZE_SHAPE - FIELD_BORDER;
 
 // Новая цель движения (если targetX == -1 — движения нет)
 extern int16_t targetX;
